@@ -1,0 +1,20 @@
+# build outputs
+*.exe
+*.obj
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+build/
+Debug/
+Release/
+
+# IDE
+.vscode/
+.settings/
+*.launch
+
+# OS
+Thumbs.db
+.DS_Store

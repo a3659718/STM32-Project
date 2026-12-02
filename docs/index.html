@@ -1,0 +1,1161 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThermoZ 恆溫阻抗量測平台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: 工程設計文件 + 互動實驗台 — 左側固定目錄、右側單欄；PCB 防焊綠為主色、銅箔色點綴，互動區用面板與即時圖表 */
+:root{
+  --bg:#f4f7f5; --surface:#ffffff; --surface-2:#eaf0ec; --fg:#15201a; --muted:#56665d;
+  --line:#d3ddd6; --line-strong:#a9b8ae; --accent:#0d6a4c; --accent-soft:#e1efe8;
+  --copper:#a85a22; --copper-soft:#f6e9de; --code-bg:#eef3f0;
+  --ok:#1c7a45; --warn:#a86b12; --bad:#b9380c;
+  --f-display:"Space Grotesk","Noto Sans TC",system-ui,sans-serif;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,"Noto Sans TC",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1411; --surface:#131d18; --surface-2:#18251f; --fg:#e2ebe5; --muted:#93a59a;
+  --line:#24332b; --line-strong:#3b4f44; --accent:#5cc79e; --accent-soft:#183428;
+  --copper:#e39a62; --copper-soft:#33241a; --code-bg:#111a16;
+  --ok:#55c389; --warn:#e3a94a; --bad:#f07a52; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0d1411; --surface:#131d18; --surface-2:#18251f; --fg:#e2ebe5; --muted:#93a59a;
+  --line:#24332b; --line-strong:#3b4f44; --accent:#5cc79e; --accent-soft:#183428;
+  --copper:#e39a62; --copper-soft:#33241a; --code-bg:#111a16;
+  --ok:#55c389; --warn:#e3a94a; --bad:#f07a52; color-scheme:dark }
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15.5px;line-height:1.7;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:210px minmax(0,1fr);gap:44px;padding-block:36px 80px}
+@media (max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr);gap:14px;padding-block:20px 60px}}
+
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);align-self:start;font-size:13.5px}
+nav.toc .lbl{font-family:var(--f-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px;counter-reset:t}
+nav.toc a{display:flex;gap:8px;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px}
+nav.toc a::before{counter-increment:t;content:counter(t,decimal-leading-zero);font-family:var(--f-mono);font-size:11px;padding-top:2px;color:var(--line-strong)}
+nav.toc a .live{font-family:var(--f-mono);font-size:10px;color:var(--copper);margin-left:auto;padding-top:2px}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--fg);background:var(--surface-2);outline:none}
+nav.toc a.hot{color:var(--accent);background:var(--accent-soft)}
+@media (max-width:1000px){
+  nav.toc{position:static;overflow-x:auto;border-bottom:1px solid var(--line);padding-bottom:8px}
+  nav.toc ol{flex-direction:row;width:max-content}
+  nav.toc .lbl{display:none}
+}
+
+main{min-width:0}
+header.hero{padding-bottom:26px;border-bottom:1px solid var(--line)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--copper)}
+.brand{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin:6px 0 4px}
+.brand .name{font-family:var(--f-display);font-size:clamp(40px,6.5vw,68px);font-weight:700;letter-spacing:-.02em;line-height:1}
+.brand .name em{font-style:normal;color:var(--accent)}
+.brand .code{font-family:var(--f-mono);font-size:13px;padding:3px 10px;border:1px solid var(--copper);color:var(--copper);border-radius:4px}
+h1{font-family:var(--f-display);font-size:clamp(20px,2.6vw,26px);font-weight:500;margin:6px 0 12px;text-wrap:balance}
+.lede{max-width:70ch;color:var(--muted);font-size:16px;margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-family:var(--f-mono);font-size:12px;padding:4px 10px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface)}
+.chip b{color:var(--accent);font-weight:600}
+.notice{margin-top:18px;display:flex;gap:12px;align-items:flex-start;background:var(--copper-soft);border:1px solid var(--copper);border-radius:6px;padding:12px 16px;font-size:14.5px;max-width:880px}
+.notice b{color:var(--copper);font-family:var(--f-mono);font-size:12px;white-space:nowrap;padding-top:2px}
+
+section{padding-top:44px;scroll-margin-top:12px}
+h2{font-family:var(--f-display);font-size:24px;margin:0 0 6px;text-wrap:balance;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h2 .no{font-family:var(--f-mono);font-size:13px;color:var(--copper);font-weight:400}
+h2 .tag{font-family:var(--f-mono);font-size:11px;font-weight:400;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 8px}
+h3{font-family:var(--f-display);font-size:17px;margin:26px 0 8px}
+p{max-width:72ch;margin:0 0 12px}
+.sub{color:var(--muted);margin-bottom:18px;max-width:74ch}
+ul.tight{margin:0 0 12px;padding-left:1.2em;max-width:74ch}
+ul.tight li{margin:3px 0}
+code{font-family:var(--f-mono);font-size:.88em;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:780px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px 18px;min-width:0}
+.panel h4{margin:0 0 6px;font-family:var(--f-display);font-size:15px}
+.panel p,.panel ul{font-size:14.5px}
+.k{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface);margin:8px 0 14px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:620px}
+.tbl.narrow table{min-width:0}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);font-weight:600}
+tr:last-child td{border-bottom:none}
+td.m,.m{font-family:var(--f-mono);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.pill{display:inline-block;font-family:var(--f-mono);font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.p-ok{color:var(--ok)} .p-warn{color:var(--warn)} .p-bad{color:var(--bad)} .p-acc{color:var(--accent)}
+
+pre.code{background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;font-family:var(--f-mono);font-size:12.8px;line-height:1.6;margin:8px 0 16px;color:var(--fg)}
+pre.code .c{color:var(--muted)} pre.code .kw{color:var(--accent);font-weight:600}
+.cap{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:6px}
+
+/* interactive diagram */
+.diagram{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px 6px 0 0;padding:12px}
+.diagram svg{display:block;min-width:860px;width:100%;height:auto}
+.d-box{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.2}
+.d-mcu{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6}
+.d-blk{fill:var(--surface);stroke:var(--accent);stroke-width:1}
+.d-z{fill:var(--surface);stroke:var(--accent);stroke-width:1.4}
+.d-tec{fill:var(--copper-soft);stroke:var(--copper);stroke-width:1.3}
+.d-safe{fill:var(--surface);stroke:var(--bad);stroke-width:1.2;stroke-dasharray:4 3}
+.d-t{fill:var(--fg);font-family:var(--f-body);font-size:13px}
+.d-tb{fill:var(--fg);font-family:var(--f-display);font-size:14px;font-weight:700}
+.d-ts{fill:var(--muted);font-family:var(--f-mono);font-size:10.5px}
+.d-ta{fill:var(--accent);font-family:var(--f-mono);font-size:11px}
+.d-tc{fill:var(--copper);font-family:var(--f-mono);font-size:11px}
+.d-tr{fill:var(--bad);font-family:var(--f-mono);font-size:10.5px}
+.d-line{stroke:var(--muted);stroke-width:1.5;fill:none}
+.d-line-a{stroke:var(--accent);stroke-width:1.6;fill:none}
+.d-line-c{stroke:var(--copper);stroke-width:1.5;fill:none}
+.d-line-r{stroke:var(--bad);stroke-width:1.3;fill:none;stroke-dasharray:4 3}
+.d-head{fill:var(--muted)} .d-head-a{fill:var(--accent)} .d-head-c{fill:var(--copper)} .d-head-r{fill:var(--bad)}
+.hit{cursor:pointer}
+.hit:hover > rect:first-of-type{stroke-width:2.4}
+.hit:focus{outline:none}
+.hit:focus-visible > rect:first-of-type,.hit.sel > rect:first-of-type{stroke:var(--copper);stroke-width:2.6}
+.flow{stroke-dasharray:6 6;animation:flow 1.2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.dpanel{border:1px solid var(--line);border-top:none;border-radius:0 0 6px 6px;background:var(--surface-2);padding:14px 18px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;min-height:96px}
+.dpanel .t{font-family:var(--f-display);font-weight:700;font-size:16px}
+.dpanel .s{font-family:var(--f-mono);font-size:11.5px;color:var(--copper)}
+.dpanel ul{margin:0;padding-left:1.1em;font-size:14.5px}
+.dpanel a{color:var(--accent)}
+@media (max-width:700px){.dpanel{grid-template-columns:minmax(0,1fr)}}
+
+/* lab */
+.lab{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1100px){.lab{grid-template-columns:minmax(0,1fr)}}
+.ctrl{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px;min-width:0}
+.ctrl fieldset{border:none;margin:0 0 10px;padding:0 0 10px;border-bottom:1px dashed var(--line)}
+.ctrl fieldset:last-of-type{border-bottom:none}
+.ctrl legend{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;color:var(--copper);padding:0;margin-bottom:6px}
+.f{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin-bottom:8px;font-size:13.5px}
+.f label{color:var(--muted)}
+.f output{font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.f input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.f select,.f input[type=number]{grid-column:1/-1;font-family:var(--f-mono);font-size:13px;padding:5px 8px;border:1px solid var(--line-strong);border-radius:4px;background:var(--bg);color:var(--fg);width:100%}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.btn{font-family:var(--f-body);font-size:14px;font-weight:500;padding:8px 16px;border-radius:4px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.check{display:flex;gap:8px;align-items:center;font-size:13.5px;margin-bottom:6px}
+.check input{accent-color:var(--accent);width:16px;height:16px}
+
+.plots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;min-width:0}
+@media (max-width:700px){.plots{grid-template-columns:minmax(0,1fr)}}
+.plot{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px 4px;min-width:0}
+.plot .ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px}
+.plot .ph b{font-family:var(--f-display);font-size:13.5px}
+.plot .ph span{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.plot canvas{display:block;width:100%}
+.plot.span2{grid-column:1/-1}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:2px 0 4px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+
+.fsm{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
+.fsm span{font-family:var(--f-mono);font-size:11.5px;padding:3px 9px;border-radius:4px;border:1px solid var(--line-strong);color:var(--muted);background:var(--surface);transition:all .15s}
+.fsm span.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.fsm span.done{border-color:var(--accent);color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
+@media (max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-width:0}
+.stat .v{font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat .l{font-size:12px;color:var(--muted)}
+.prog{height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden;margin:6px 0}
+.prog i{display:block;height:100%;width:0;background:var(--accent)}
+.console{background:var(--code-bg);border:1px solid var(--line);border-radius:6px;font-family:var(--f-mono);font-size:12px;line-height:1.55;height:220px;overflow:auto;padding:10px 12px;white-space:pre;color:var(--fg)}
+.console .w{color:var(--accent)} .console .r{color:var(--copper)} .console .e{color:var(--bad)} .console .n{color:var(--muted)}
+.regtbl td:first-child{white-space:nowrap}
+.warnline{font-size:13.5px;margin:6px 0 0;display:flex;flex-direction:column;gap:4px}
+
+/* frame strip */
+.frame{display:flex;flex-wrap:wrap;margin:10px 0 16px;font-family:var(--f-mono);font-size:12px;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden;background:var(--surface)}
+.frame div{flex:1 1 auto;padding:8px 10px;border-right:1px solid var(--line);min-width:70px}
+.frame div:last-child{border-right:none}
+.frame b{display:block;font-size:12.5px}
+.frame span{color:var(--muted);font-size:11px}
+.frame .sync{background:var(--accent-soft)} .frame .pay{flex-grow:4;background:var(--copper-soft)} .frame .crc{background:var(--surface-2)}
+
+.tl{list-style:none;margin:8px 0 0;padding:0;border-left:2px solid var(--line-strong)}
+.tl li{position:relative;padding:0 0 18px 20px}
+.tl li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--accent)}
+.tl .wk{font-family:var(--f-mono);font-size:12px;color:var(--copper)}
+.tl h4{margin:2px 0;font-family:var(--f-display);font-size:15px}
+.tl p{font-size:14px;color:var(--muted);margin:0}
+
+.qa-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 14px}
+.qa-bar button{font-family:var(--f-body);font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);cursor:pointer}
+.qa-bar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.qa-bar .sp{flex:1}
+.qa-bar .act{border-radius:4px;font-family:var(--f-mono);font-size:12px}
+.qa-bar input{font-family:var(--f-body);font-size:13.5px;padding:5px 10px;border:1px solid var(--line-strong);border-radius:4px;background:var(--surface);color:var(--fg);min-width:0;width:200px}
+.qa{display:flex;flex-direction:column;gap:8px}
+.qa details{background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.qa summary{cursor:pointer;padding:11px 16px;list-style:none;display:flex;gap:12px;align-items:baseline}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary .tg{font-family:var(--f-mono);font-size:11px;color:var(--copper);white-space:nowrap;min-width:6em}
+.qa summary .q{font-weight:500;flex:1}
+.qa summary::after{content:"+";font-family:var(--f-mono);color:var(--muted)}
+.qa details[open] summary::after{content:"−"}
+.qa .a{padding:0 16px 14px calc(16px + 6em + 12px);font-size:14.5px}
+.qa .a p{margin:0 0 8px}
+.qa .a .hint{color:var(--muted);font-size:13.5px;border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
+@media (max-width:600px){.qa .a{padding-left:16px}.qa summary{flex-wrap:wrap}.qa-bar input{width:100%}}
+.count{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="目錄">
+  <div class="lbl">Contents</div>
+  <ol>
+    <li><a href="#spec">目標與規格</a></li>
+    <li><a href="#block">系統方塊圖<span class="live">互動</span></a></li>
+    <li><a href="#lab">AD5933 掃頻實驗台<span class="live">互動</span></a></li>
+    <li><a href="#hw">硬體資源配置</a></li>
+    <li><a href="#fw">韌體分層架構</a></li>
+    <li><a href="#rtos">RTOS 系統設計</a></li>
+    <li><a href="#state">系統狀態機</a></li>
+    <li><a href="#usb">USB 通訊協定</a></li>
+    <li><a href="#tec">TEC 溫控<span class="live">互動</span></a></li>
+    <li><a href="#cal">阻抗校正</a></li>
+    <li><a href="#mon">監控與安全</a></li>
+    <li><a href="#boot">Bootloader 與設定</a></li>
+    <li><a href="#host">PC 端軟體</a></li>
+    <li><a href="#test">驗證計畫</a></li>
+    <li><a href="#plan">時程與風險</a></li>
+    <li><a href="#qa">主管追問 Q&amp;A<span class="live">篩選</span></a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <div class="eyebrow">Firmware Design Document · Rev B</div>
+  <div class="brand"><span class="name">Thermo<em>Z</em></span><span class="code">TZ-2 · 雙通道</span></div>
+  <h1>恆溫阻抗量測平台：STM32 + 雙 AD5933 + TEC 溫控</h1>
+  <p class="lede">PC 透過 USB 下指令並收資料；STM32 以兩組獨立 I²C 各驅動一顆 AD5933 做 1–100 kHz 阻抗掃頻，一組 SPI 讀溫度並控制 TEC，讓樣品在恆溫下量測。FreeRTOS 負責排程、監控與安全保護。頁面上的方塊圖、掃頻實驗台與 PID 模擬器都可以直接操作。</p>
+  <div class="chips">
+    <span class="chip"><b>MCU</b> STM32F411RE · M4F 100 MHz</span>
+    <span class="chip"><b>OS</b> FreeRTOS</span>
+    <span class="chip"><b>USB</b> CDC-ACM FS</span>
+    <span class="chip"><b>I²C1/2</b> AD5933 ×2 · 400 kHz</span>
+    <span class="chip"><b>SPI2</b> TEC ADC + DAC</span>
+    <span class="chip"><b>溫控</b> ±0.05 °C</span>
+  </div>
+  <div class="notice"><b>介面變更</b><span>AD5933 只有 I²C 介面（沒有 SPI），且位址固定為 <code>0x0D</code>。兩顆無法掛在同一條匯流排上，所以改為 I²C1、I²C2 各接一顆；TEC 仍走 SPI。原規劃的「兩組 SPI 控制 EIC」在本版改為「兩組 I²C」。</span></div>
+</header>
+
+<!-- 01 -->
+<section id="spec">
+  <h2><span class="no">01</span>專案目標與規格</h2>
+  <p class="sub">AD5933 內建 DDS 激發源、12-bit 1 MSPS ADC 與 1024 點 DFT，每個頻率點直接輸出實部與虛部。MCU 不需要處理波形，只負責設定、輪詢、搬資料與溫控。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>項目</th><th>規格 / 目標</th><th>備註</th></tr></thead>
+    <tbody>
+      <tr><td>量測通道</td><td class="m">2 × AD5933，各自 I²C</td><td>位址固定 0x0D，故需兩條匯流排（或 I²C mux）</td></tr>
+      <tr><td>激發頻率</td><td class="m">1 kHz – 100 kHz</td><td>內部 16.776 MHz MCLK；更低頻需外部低速 MCLK</td></tr>
+      <tr><td>頻率解析度</td><td class="m">&lt; 0.1 Hz</td><td>27-bit DDS</td></tr>
+      <tr><td>掃頻點數</td><td class="m">≤ 512 點 / 次</td><td>遞增次數暫存器 9-bit；晶片只支援線性掃頻</td></tr>
+      <tr><td>阻抗範圍</td><td class="m">1 kΩ – 10 MΩ（原生）</td><td>加前端緩衝與合適 R<sub>FB</sub> 可量到 100 Ω 以下</td></tr>
+      <tr><td>系統精度</td><td class="m">≈ 0.5%（校正後）</td><td>每組增益設定都需要校正</td></tr>
+      <tr><td>每點耗時</td><td class="m">≈ 2 ms + 穩定時間</td><td>DFT 約 1 ms + I²C 與輪詢；見實驗台試算</td></tr>
+      <tr><td>TEC 溫控範圍 / 穩定度</td><td class="m">15 – 45 °C / ±0.05 °C</td><td>溫控穩定後才允許掃頻</td></tr>
+      <tr><td>資料量</td><td class="m">&lt; 30 KB/s</td><td>每點 24 B，Full-Speed USB 使用率 &lt; 4%</td></tr>
+      <tr><td>故障反應</td><td class="m">&lt; 200 ms 韌體 / &lt; 1 ms 硬體</td><td>硬體過溫比較器獨立於 MCU</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 02 -->
+<section id="block">
+  <h2><span class="no">02</span>系統方塊圖 <span class="tag">點選方塊看細節</span></h2>
+  <p class="sub">點任一方塊，下方會顯示該元件的設計重點。紅色虛線是不經過 MCU 的硬體保護路徑。</p>
+  <div class="diagram">
+  <svg viewBox="0 0 1000 540" role="group" aria-label="ThermoZ 系統方塊圖">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head-a" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="ahc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head-c" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head-r" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>
+
+    <g class="hit" data-k="pc" tabindex="0" role="button" aria-label="PC 主機">
+      <rect class="d-box" x="20" y="180" width="150" height="100" rx="6"/>
+      <text class="d-tb" x="36" y="208">PC 主機</text>
+      <text class="d-t" x="36" y="230">Python / GUI</text>
+      <text class="d-ts" x="36" y="250">Nyquist · Bode</text>
+      <text class="d-ts" x="36" y="266">校正 · 存檔</text>
+    </g>
+    <line class="d-line-a flow" x1="170" y1="230" x2="258" y2="230"/>
+    <text class="d-ta" x="186" y="221">USB FS</text>
+
+    <g class="hit" data-k="mcu" tabindex="0" role="button" aria-label="STM32F411RE">
+      <rect class="d-mcu" x="240" y="30" width="290" height="490" rx="8"/>
+      <text class="d-tb" x="256" y="56">STM32F411RE</text>
+      <text class="d-ts" x="256" y="72">Cortex-M4F 100 MHz · FreeRTOS</text>
+    </g>
+    <g class="hit" data-k="tim" tabindex="0" role="button" aria-label="TIM2"><rect class="d-blk" x="256" y="90" width="124" height="44" rx="4"/><text class="d-t" x="266" y="110">TIM2 時間戳</text><text class="d-ts" x="266" y="126">1 MHz / 64-bit</text></g>
+    <g class="hit" data-k="usb" tabindex="0" role="button" aria-label="USB"><rect class="d-blk" x="256" y="208" width="124" height="44" rx="4"/><text class="d-t" x="266" y="228">USB OTG FS</text><text class="d-ts" x="266" y="244">CDC-ACM</text></g>
+    <g class="hit" data-k="iwdg" tabindex="0" role="button" aria-label="IWDG"><rect class="d-blk" x="256" y="343" width="124" height="44" rx="4"/><text class="d-t" x="266" y="363">IWDG</text><text class="d-ts" x="266" y="379">1 s · 心跳餵狗</text></g>
+    <g class="hit" data-k="noinit" tabindex="0" role="button" aria-label="故障紀錄"><rect class="d-blk" x="256" y="420" width="124" height="44" rx="4"/><text class="d-t" x="266" y="440">.noinit RAM</text><text class="d-ts" x="266" y="456">故障紀錄</text></g>
+
+    <g class="hit" data-k="i2c1" tabindex="0" role="button" aria-label="I2C1"><rect class="d-blk" x="396" y="68" width="120" height="44" rx="4"/><text class="d-t" x="406" y="88">I²C1</text><text class="d-ts" x="406" y="104">400 kHz · 0x0D</text></g>
+    <g class="hit" data-k="i2c2" tabindex="0" role="button" aria-label="I2C2"><rect class="d-blk" x="396" y="208" width="120" height="44" rx="4"/><text class="d-t" x="406" y="228">I²C2</text><text class="d-ts" x="406" y="244">400 kHz · 0x0D</text></g>
+    <g class="hit" data-k="spi2" tabindex="0" role="button" aria-label="SPI2"><rect class="d-blk" x="396" y="343" width="120" height="44" rx="4"/><text class="d-t" x="406" y="363">SPI2</text><text class="d-ts" x="406" y="379">Mode 1 · 2×CS</text></g>
+    <g class="hit" data-k="adc" tabindex="0" role="button" aria-label="ADC1"><rect class="d-blk" x="396" y="476" width="120" height="38" rx="4"/><text class="d-t" x="406" y="493">ADC1 + DMA</text><text class="d-ts" x="406" y="507">電源·電流</text></g>
+
+    <line class="d-line-a flow" x1="516" y1="90" x2="618" y2="90"/>
+    <text class="d-ta" x="532" y="82">SDA/SCL</text>
+    <line class="d-line-a flow" x1="516" y1="230" x2="618" y2="230"/>
+    <text class="d-ta" x="532" y="222">SDA/SCL</text>
+    <line class="d-line-c" x1="516" y1="365" x2="618" y2="365" marker-end="url(#ahc)" marker-start="url(#ahc)"/>
+    <text class="d-tc" x="540" y="357">1 MHz</text>
+    <line class="d-line" x1="618" y1="498" x2="518" y2="498" marker-end="url(#ah)"/>
+    <text class="d-ta" x="540" y="490">類比</text>
+
+    <g class="hit" data-k="z1" tabindex="0" role="button" aria-label="AD5933 #1">
+      <rect class="d-z" x="620" y="50" width="170" height="80" rx="6"/>
+      <text class="d-tb" x="634" y="74">AD5933 #1</text>
+      <text class="d-ts" x="634" y="94">DDS + 12-bit ADC + DFT</text>
+      <text class="d-ts" x="634" y="112">1–100 kHz · 無中斷腳</text>
+    </g>
+    <g class="hit" data-k="mclk" tabindex="0" role="button" aria-label="共用時脈">
+      <rect class="d-box" x="640" y="146" width="130" height="28" rx="4"/>
+      <text class="d-ts" x="652" y="164">共用 MCLK 振盪器</text>
+    </g>
+    <line class="d-line" x1="705" y1="146" x2="705" y2="132" marker-end="url(#ah)"/>
+    <line class="d-line" x1="705" y1="174" x2="705" y2="188" marker-end="url(#ah)"/>
+    <g class="hit" data-k="z2" tabindex="0" role="button" aria-label="AD5933 #2">
+      <rect class="d-z" x="620" y="190" width="170" height="80" rx="6"/>
+      <text class="d-tb" x="634" y="214">AD5933 #2</text>
+      <text class="d-ts" x="634" y="234">DDS + 12-bit ADC + DFT</text>
+      <text class="d-ts" x="634" y="252">1–100 kHz · 無中斷腳</text>
+    </g>
+    <line class="d-line" x1="790" y1="90" x2="808" y2="90" marker-end="url(#ah)" marker-start="url(#ah)"/>
+    <line class="d-line" x1="790" y1="230" x2="808" y2="230" marker-end="url(#ah)" marker-start="url(#ah)"/>
+    <g class="hit" data-k="afe" tabindex="0" role="button" aria-label="類比前端">
+      <rect class="d-box" x="810" y="50" width="170" height="80" rx="6"/>
+      <text class="d-t" x="822" y="74">前端 #1</text>
+      <text class="d-ts" x="822" y="94">AC 耦合 · 緩衝 · R_FB</text>
+      <text class="d-ts" x="822" y="112">→ 電極 / 樣品</text>
+    </g>
+    <g class="hit" data-k="afe" tabindex="0" role="button" aria-label="類比前端">
+      <rect class="d-box" x="810" y="190" width="170" height="80" rx="6"/>
+      <text class="d-t" x="822" y="214">前端 #2</text>
+      <text class="d-ts" x="822" y="234">AC 耦合 · 緩衝 · R_FB</text>
+      <text class="d-ts" x="822" y="252">→ 電極 / 樣品</text>
+    </g>
+
+    <g class="hit" data-k="tec" tabindex="0" role="button" aria-label="TEC 溫控子系統">
+      <rect class="d-tec" x="620" y="300" width="360" height="130" rx="6"/>
+      <text class="d-tb" x="636" y="322">TEC 溫控子系統</text>
+      <rect class="d-box" x="636" y="334" width="150" height="38" rx="4"/>
+      <text class="d-t" x="646" y="351">ADS1220</text><text class="d-ts" x="646" y="365">24-bit · NTC</text>
+      <rect class="d-box" x="636" y="382" width="150" height="38" rx="4"/>
+      <text class="d-t" x="646" y="399">DAC 16-bit</text><text class="d-ts" x="646" y="413">設定 TEC 電流</text>
+      <rect class="d-box" x="812" y="334" width="150" height="38" rx="4"/>
+      <text class="d-t" x="822" y="351">TEC + NTC</text><text class="d-ts" x="822" y="365">樣品載台</text>
+      <rect class="d-box" x="812" y="382" width="150" height="38" rx="4"/>
+      <text class="d-t" x="822" y="399">ADN8834</text><text class="d-ts" x="822" y="413">TEC 驅動</text>
+      <line class="d-line-c" x1="786" y1="401" x2="810" y2="401" marker-end="url(#ahc)"/>
+      <line class="d-line-c" x1="887" y1="382" x2="887" y2="374" marker-end="url(#ahc)"/>
+      <line class="d-line-c" x1="812" y1="353" x2="788" y2="353" marker-end="url(#ahc)"/>
+    </g>
+    <g class="hit" data-k="safe" tabindex="0" role="button" aria-label="硬體過溫保護">
+      <rect class="d-safe" x="812" y="438" width="150" height="26" rx="4"/>
+      <text class="d-tr" x="822" y="455">硬體過溫比較器</text>
+    </g>
+    <path class="d-line-r" d="M887,438 L887,424" marker-end="url(#ahr)"/>
+    <text class="d-tr" x="736" y="455">切 TEC_EN</text>
+    <g class="hit" data-k="pwr" tabindex="0" role="button" aria-label="電源與監控">
+      <rect class="d-box" x="620" y="476" width="190" height="44" rx="6"/>
+      <text class="d-t" x="632" y="495">電源軌</text><text class="d-ts" x="632" y="511">12V · 5VA · 3V3 · ITEC</text>
+    </g>
+  </svg>
+  </div>
+  <div class="dpanel" id="dpanel" aria-live="polite"></div>
+</section>
+
+<!-- 03 LAB -->
+<section id="lab">
+  <h2><span class="no">03</span>AD5933 掃頻實驗台 <span class="tag">互動模擬</span></h2>
+  <p class="sub">調整樣品等效電路與 AD5933 設定，按「開始掃頻」即可看到韌體逐點下的 I²C 指令、晶片回傳的原始 R/I 碼，以及換算後的 Nyquist 與 Bode 圖。樣品以 Randles 電路模擬：R<sub>s</sub> 串聯（R<sub>ct</sub> ∥ C<sub>dl</sub>）。數值為示意模型，用來說明設定取捨，不代表實測。</p>
+  <div class="lab">
+    <div class="ctrl">
+      <fieldset><legend>樣品模型</legend>
+        <div class="f"><label for="sRs">R<sub>s</sub> 溶液電阻</label><output id="oRs"></output><input id="sRs" type="range" min="0" max="100" value="50"></div>
+        <div class="f"><label for="sRct">R<sub>ct</sub> 電荷轉移</label><output id="oRct"></output><input id="sRct" type="range" min="0" max="100" value="58"></div>
+        <div class="f"><label for="sCdl">C<sub>dl</sub> 雙層電容</label><output id="oCdl"></output><input id="sCdl" type="range" min="0" max="100" value="25"></div>
+      </fieldset>
+      <fieldset><legend>AD5933 設定</legend>
+        <div class="f2">
+          <div class="f"><label for="sRange">輸出振幅</label><select id="sRange"><option value="0" selected>2.0 Vpp</option><option value="3">1.0 Vpp</option><option value="2">400 mVpp</option><option value="1">200 mVpp</option></select></div>
+          <div class="f"><label for="sPga">PGA</label><select id="sPga"><option value="1" selected>×1</option><option value="5">×5</option></select></div>
+        </div>
+        <div class="f2">
+          <div class="f"><label for="sRfb">R<sub>FB</sub></label><select id="sRfb"><option value="200">200 Ω</option><option value="1000" selected>1 kΩ</option><option value="10000">10 kΩ</option><option value="100000">100 kΩ</option><option value="1000000">1 MΩ</option></select></div>
+          <div class="f"><label for="sMclk">MCLK</label><select id="sMclk"><option value="16776000" selected>內部 16.776 MHz</option><option value="16000000">外部 16 MHz</option><option value="2000000">外部 2 MHz</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset><legend>掃頻</legend>
+        <div class="f2">
+          <div class="f"><label for="sF0">起始 (Hz)</label><input id="sF0" type="number" min="100" max="100000" step="500" value="5000"></div>
+          <div class="f"><label for="sF1">結束 (Hz)</label><input id="sF1" type="number" min="100" max="100000" step="1000" value="100000"></div>
+        </div>
+        <div class="f2">
+          <div class="f"><label for="sN">點數</label><input id="sN" type="number" min="2" max="512" step="1" value="100"></div>
+          <div class="f"><label for="sSet">穩定週期</label><input id="sSet" type="number" min="0" max="2044" step="1" value="15"></div>
+        </div>
+        <div class="f"><label for="sMode">掃頻方式</label><select id="sMode"><option value="lin" selected>線性（晶片原生遞增）</option><option value="log">對數（每點重設起始頻率）</option></select></div>
+      </fieldset>
+      <div class="btns">
+        <button class="btn" id="bRun" type="button">開始掃頻</button>
+        <button class="btn ghost" id="bStop" type="button" disabled>停止</button>
+        <button class="btn ghost" id="bNow" type="button">直接完成</button>
+      </div>
+      <div class="warnline" id="labWarn"></div>
+    </div>
+
+    <div style="min-width:0">
+      <div class="fsm" id="fsm"></div>
+      <div class="prog"><i id="prog"></i></div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="stPts">0 / 0</div><div class="l">已量測點數</div></div>
+        <div class="stat"><div class="v" id="stTime">—</div><div class="l">實際掃頻時間（估）</div></div>
+        <div class="stat"><div class="v" id="stSat">0</div><div class="l">ADC 飽和點</div></div>
+        <div class="stat"><div class="v" id="stLow">0</div><div class="l">訊號過小點</div></div>
+      </div>
+      <div class="plots">
+        <div class="plot"><div class="ph"><b>Nyquist</b><span>−Im(Z) vs Re(Z)</span></div><canvas id="cvNy"></canvas>
+          <div class="legend"><span><i style="background:var(--line-strong)"></i>理論值</span><span><i style="background:var(--accent)"></i>量測點</span><span><i style="background:var(--bad)"></i>飽和/過小</span></div></div>
+        <div class="plot"><div class="ph"><b>Bode</b><span>|Z| 與相位</span></div><canvas id="cvMag"></canvas><canvas id="cvPh"></canvas></div>
+      </div>
+      <h3>韌體 I²C 交易紀錄</h3>
+      <div class="console" id="console" role="log" aria-live="off"></div>
+      <h3>此設定對應的暫存器值</h3>
+      <div class="tbl regtbl"><table>
+        <thead><tr><th>暫存器</th><th>位址</th><th>寫入值</th><th>說明</th></tr></thead>
+        <tbody id="regBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 -->
+<section id="hw">
+  <h2><span class="no">04</span>硬體資源配置</h2>
+  <p class="sub">以 NUCLEO-F411RE（LQFP64）為開發平台，早期可直接接 EVAL-AD5933EBZ 評估板驗證。腳位為建議值，定稿前以 STM32CubeMX 確認 AF 不衝突。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>功能</th><th>周邊</th><th>腳位</th><th>速度 / 模式</th><th>備註</th></tr></thead>
+    <tbody>
+      <tr><td>AD5933 #1</td><td class="m">I2C1</td><td class="m">PB8 SCL · PB9 SDA</td><td class="m">400 kHz Fast-mode</td><td>上拉 2.2 kΩ；位址 0x0D</td></tr>
+      <tr><td>AD5933 #2</td><td class="m">I2C2</td><td class="m">PB10 SCL · PB3 SDA (AF9)</td><td class="m">400 kHz Fast-mode</td><td>上拉 2.2 kΩ；位址 0x0D</td></tr>
+      <tr><td>AD5933 電源</td><td class="m">GPIO</td><td class="m">PC10 · PC11 → 負載開關</td><td class="m">—</td><td>晶片卡死時可斷電重啟（AD5933 沒有 reset 腳）</td></tr>
+      <tr><td>共用 MCLK</td><td class="m">外部振盪器 / MCO1</td><td class="m">PA8 MCO1（低頻模式）</td><td class="m">16 MHz / 2 MHz</td><td>兩顆用同一時脈，頻率一致</td></tr>
+      <tr><td>TEC ADC</td><td class="m">SPI2</td><td class="m">PB13 SCK · PB14 MISO · PB15 MOSI · PB12 CS</td><td class="m">1 MHz · Mode 1</td><td>ADS1220；DRDY→PC7 (EXTI)</td></tr>
+      <tr><td>TEC DAC</td><td class="m">SPI2</td><td class="m">共用 · PC6 CS</td><td class="m">1 MHz · Mode 1</td><td>由 mutex 管理匯流排</td></tr>
+      <tr><td>TEC 控制</td><td class="m">GPIO</td><td class="m">PC8 TEC_EN · PC9 TEC_FAULT</td><td class="m">—</td><td>TEC_EN 外部下拉，預設關閉</td></tr>
+      <tr><td>USB</td><td class="m">OTG_FS</td><td class="m">PA11 DM · PA12 DP</td><td class="m">48 MHz（HSE 8 MHz + PLL）</td><td>USB 需精準 48 MHz，必須用 HSE；ESD USBLC6-2</td></tr>
+      <tr><td>電源 / TEC 監控</td><td class="m">ADC1 + DMA</td><td class="m">PA0 VIN · PA1 3V3 · PA4 5VA · PC0 ITEC · PC1 VTEC · PC2 散熱片</td><td class="m">12-bit</td><td>掃描模式，DMA 環形緩衝</td></tr>
+      <tr><td>Debug</td><td class="m">SWD / USART2</td><td class="m">PA13 · PA14 · PA2/PA3</td><td class="m">115200</td><td>Nucleo 的 ST-LINK 虛擬 COM</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid3">
+    <div class="panel"><div class="k">為何兩條 I²C</div><h4>位址固定 0x0D</h4><p>AD5933 沒有位址選擇腳，同一條匯流排只能放一顆。另一個做法是加 TCA9548A mux，但多一顆料、多一層切換延遲與故障點。</p></div>
+    <div class="panel"><div class="k">為何選 F411</div><h4>需求不大，越簡單越穩</h4><p>總資料量 &lt; 30 KB/s，100 MHz M4F 與 128 KB RAM 足夠。沒有 cache 與多 RAM 區，DMA 不會有一致性問題，Nucleo 板便宜好取得。</p></div>
+    <div class="panel"><div class="k">為何 SPI 跑 1 MHz</div><h4>10 Hz 迴路不需要速度</h4><p>每 100 ms 只傳幾個 byte，低速訊號品質好、EMI 小，也不會干擾類比量測。</p></div>
+  </div>
+</section>
+
+<!-- 05 -->
+<section id="fw">
+  <h2><span class="no">05</span>韌體分層架構</h2>
+  <p class="sub">上層不直接碰 HAL。每顆 AD5933 由專屬任務「擁有」，其他任務只能透過佇列下命令，不需要鎖。純邏輯（協定、PID、頻率碼計算）可以在 PC 上做單元測試。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>層</th><th>模組</th><th>職責</th></tr></thead>
+    <tbody>
+      <tr><td>Application</td><td class="m">app_state, cmd_dispatch</td><td>系統狀態機、指令分派、量測流程（溫控穩定 → 掃頻）</td></tr>
+      <tr><td>Service</td><td class="m">stream, monitor, supervisor, log, config_store</td><td>資料流打包、監控門檻、心跳與看門狗、日誌、校正參數</td></tr>
+      <tr><td>Protocol</td><td class="m">frame, crc16, usb_link</td><td>封包編解碼、CRC、序號、重送、傳輸層抽象</td></tr>
+      <tr><td>Driver</td><td class="m">ad5933, i2c_bus, tec_ads1220, tec_dac, spi_bus</td><td>暫存器操作、頻率碼換算、狀態輪詢、I²C 卡死復原、逾時與錯誤計數</td></tr>
+      <tr><td>BSP / HAL</td><td class="m">board_pins.h, CubeMX</td><td>時脈、腳位、DMA、NVIC 初始化</td></tr>
+      <tr><td>OS</td><td class="m">FreeRTOS</td><td>任務、佇列、事件群組、mutex</td></tr>
+    </tbody>
+  </table></div>
+<pre class="code">thermoz/
+├─ firmware/
+│  ├─ Core/                   <span class="c">// CubeMX 產生，只改 USER CODE 區塊</span>
+│  ├─ bsp/board_pins.h
+│  ├─ drivers/  i2c_bus.c  ad5933.c  spi_bus.c  tec_ads1220.c  tec_dac.c
+│  ├─ protocol/ frame.c  crc16.c  usb_link.c
+│  ├─ services/ stream.c  monitor.c  supervisor.c  log.c  config_store.c  fault.c
+│  ├─ app/      app_state.c  cmd_dispatch.c  tasks.c
+│  └─ bootloader/             <span class="c">// 獨立專案，0x0800_0000 起 32 KB</span>
+├─ host/thermoz/              <span class="c">// Python：link / device / calib / gui</span>
+├─ tests/unit/                <span class="c">// Ceedling：frame、crc、pid、ad5933 頻率碼</span>
+├─ tests/hil/                 <span class="c">// pytest：接實板的自動測試</span>
+└─ docs/</pre>
+</section>
+
+<!-- 06 -->
+<section id="rtos">
+  <h2><span class="no">06</span>RTOS 系統設計</h2>
+  <p class="sub">優先權依「錯過期限的後果」排序：安全最高，量測次之，可緩衝的再低。看門狗監督任務刻意放低，CPU 被佔滿時它跑不到，就會觸發重置。</p>
+  <h3>任務配置</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>任務</th><th>優先權</th><th>觸發</th><th>週期 / 期限</th><th>Stack</th><th>職責</th></tr></thead>
+    <tbody>
+      <tr><td class="m">tTec</td><td class="m">6（最高）</td><td>vTaskDelayUntil</td><td class="m">100 ms，抖動 &lt; 1 ms</td><td class="m">1.5 KB</td><td>讀 NTC → 安全檢查 → PID → 寫 DAC</td></tr>
+      <tr><td class="m">tZ1 / tZ2</td><td class="m">5</td><td>命令佇列</td><td class="m">每點輪詢 1 ms</td><td class="m">1.5 KB ×2</td><td>擁有各自的 I²C 與 AD5933；跑掃頻狀態機</td></tr>
+      <tr><td class="m">tUsbRx</td><td class="m">4</td><td>CDC 回呼 → StreamBuffer</td><td class="m">回應 &lt; 20 ms</td><td class="m">1 KB</td><td>封包同步、CRC、放入 cmdQ</td></tr>
+      <tr><td class="m">tCmd</td><td class="m">4</td><td>cmdQ</td><td class="m">—</td><td class="m">2 KB</td><td>指令分派、狀態機轉移、ACK/NAK</td></tr>
+      <tr><td class="m">tStreamTx</td><td class="m">3</td><td>stream 有資料 / 10 ms</td><td class="m">—</td><td class="m">1.5 KB</td><td>打包 DATA frame、處理背壓</td></tr>
+      <tr><td class="m">tMonitor</td><td class="m">2</td><td>週期</td><td class="m">100 ms</td><td class="m">1.5 KB</td><td>電源、電流、晶片溫度 → 1 Hz 遙測</td></tr>
+      <tr><td class="m">tSupervisor</td><td class="m">1</td><td>週期</td><td class="m">200 ms</td><td class="m">0.5 KB</td><td>心跳全到齊才餵 IWDG</td></tr>
+      <tr><td class="m">tLog</td><td class="m">1</td><td>log 佇列</td><td class="m">—</td><td class="m">1 KB</td><td>日誌送 USB LOG frame / UART</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid2">
+    <div class="panel"><h4>同步機制</h4><ul class="tight">
+      <li>I²C 完成：<code>HAL_I2C_Mem_Read_IT</code> 完成回呼裡 <code>vTaskNotifyGiveFromISR</code></li>
+      <li><code>zCmdQ[2]</code>：每顆晶片一個命令佇列，tCmd 只送命令不碰硬體</li>
+      <li><code>spi2_mutex</code>：ADS1220 與 DAC 共用，具優先權繼承</li>
+      <li><code>hb_group</code>：事件群組，每任務一個心跳位元</li></ul></div>
+    <div class="panel"><h4>中斷優先權（configMAX_SYSCALL = 5）</h4><ul class="tight">
+      <li>5：TIM2 溢位（時間戳延伸）</li>
+      <li>6：I2C1/I2C2 事件與錯誤、OTG_FS</li>
+      <li>7：SPI2、ADS1220 DRDY</li>
+      <li>8：ADC DMA</li>
+      <li>15：SysTick / PendSV（kernel）</li></ul></div>
+  </div>
+  <h3>記憶體預算（F411：128 KB RAM / 512 KB Flash）</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>用途</th><th>大小</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>任務 stack 合計</td><td class="m">12 KB</td><td>靜態配置，實測高水位後保留 30% 餘量</td></tr>
+      <tr><td>掃頻緩衝</td><td class="m">2 × 512 × 16 B = 16 KB</td><td>一次完整掃頻可以全部暫存，USB 斷線也不掉點</td></tr>
+      <tr><td>Stream 環形緩衝</td><td class="m">16 KB</td><td>送 USB 前的打包區</td></tr>
+      <tr><td>USB / 協定緩衝</td><td class="m">6 KB</td><td>收發各 2 KB + 解析</td></tr>
+      <tr><td>Log 佇列</td><td class="m">4 KB</td><td>滿了丟最舊</td></tr>
+      <tr><td>HAL / 其他</td><td class="m">≈ 10 KB</td><td>—</td></tr>
+      <tr><td><b>合計 / 餘量</b></td><td class="m"><b>≈ 64 KB / 64 KB</b></td><td>約 50% 餘量</td></tr>
+    </tbody>
+  </table></div>
+<pre class="code"><span class="c">/* 看門狗監督：所有任務心跳到齊才餵狗；任何一個卡住 → 1 s 內重置並留下紀錄 */</span>
+<span class="kw">#define</span> HB_ALL (HB_TEC | HB_Z1 | HB_Z2 | HB_USB_RX | HB_CMD | HB_TX | HB_MON)
+
+<span class="kw">static void</span> SupervisorTask(<span class="kw">void</span> *arg) {
+    <span class="kw">for</span> (;;) {
+        vTaskDelay(pdMS_TO_TICKS(200));
+        EventBits_t got = xEventGroupGetBits(hb);
+        <span class="kw">if</span> ((got &amp; HB_ALL) == HB_ALL) {
+            xEventGroupClearBits(hb, HB_ALL);
+            HAL_IWDG_Refresh(&amp;hiwdg);             <span class="c">/* IWDG = 1 s，容許 5 次漏檢 */</span>
+        } <span class="kw">else</span> {
+            fault_note_missing(HB_ALL &amp; ~got);    <span class="c">/* 寫入 .noinit，重開機後回報是誰 */</span>
+        }
+    }
+}</pre>
+</section>
+
+<!-- 07 -->
+<section id="state">
+  <h2><span class="no">07</span>系統狀態機</h2>
+  <p class="sub">所有指令先經狀態機檢查。溫控未穩定時收到掃頻指令，回 NAK 並附原因碼。每顆 AD5933 另有自己的掃頻子狀態機（見實驗台上方的步驟列）。</p>
+  <div class="diagram" style="border-radius:6px">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> BOOT
+  BOOT --> SELFTEST: 硬體初始化完成
+  SELFTEST --> IDLE: 兩顆 AD5933 回應正常
+  SELFTEST --> FAULT: 自我測試失敗
+  IDLE --> TEC_SETTLING: TEC_ENABLE
+  TEC_SETTLING --> READY: 誤差小於 0.05°C 持續 30 s
+  READY --> SWEEPING: Z_SWEEP
+  SWEEPING --> READY: 掃頻完成或 Z_STOP
+  READY --> TEC_SETTLING: 改設定溫度
+  READY --> IDLE: TEC_DISABLE
+  TEC_SETTLING --> FAULT: 安全檢查失敗
+  SWEEPING --> FAULT: 安全檢查失敗
+  FAULT --> IDLE: CLEAR_FAULT 且條件已解除
+</pre>
+  </div>
+  <p style="margin-top:12px">進入 FAULT 的動作固定：TEC_EN 拉低、DAC 歸零、兩顆 AD5933 下省電指令、送 EVENT frame、寫故障紀錄。FAULT 不自動解除，需 PC 下 CLEAR_FAULT 且觸發條件已消失。</p>
+</section>
+
+<!-- 08 -->
+<section id="usb">
+  <h2><span class="no">08</span>USB 通訊協定</h2>
+  <p class="sub">USB CDC 只提供位元組流，所以自己做 framing。協定與傳輸層分離，未來換 UART、RS-485 或 Ethernet 不用改上層。</p>
+  <div class="frame" aria-label="封包格式">
+    <div class="sync"><b>A5 5A</b><span>sync 2B</span></div>
+    <div><b>ver</b><span>1B</span></div><div><b>type</b><span>1B</span></div>
+    <div><b>seq</b><span>2B</span></div><div><b>len</b><span>2B ≤1024</span></div>
+    <div class="pay"><b>payload</b><span>len bytes</span></div>
+    <div class="crc"><b>CRC16</b><span>CCITT 2B</span></div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h4>封包類型</h4>
+      <div class="tbl narrow" style="margin:6px 0 0"><table><tbody>
+        <tr><td class="m">0x01 CMD</td><td>PC → MCU 指令</td></tr>
+        <tr><td class="m">0x02 ACK / 0x03 NAK</td><td>回應，NAK 帶錯誤碼</td></tr>
+        <tr><td class="m">0x10 ZPOINT</td><td>單點：通道、索引、頻率、R、I、溫度、時間戳</td></tr>
+        <tr><td class="m">0x11 TELEM</td><td>1 Hz 遙測</td></tr>
+        <tr><td class="m">0x20 EVENT</td><td>故障、狀態變化、掃頻完成</td></tr>
+        <tr><td class="m">0x30 LOG</td><td>除錯日誌</td></tr>
+      </tbody></table></div></div>
+    <div class="panel"><h4>主要指令</h4>
+      <div class="tbl narrow" style="margin:6px 0 0"><table><tbody>
+        <tr><td class="m">0x01/02</td><td>GET_INFO / GET_STATUS</td></tr>
+        <tr><td class="m">0x10</td><td>Z_CONFIG：通道、起訖頻率、點數、穩定週期、振幅、PGA、R<sub>FB</sub></td></tr>
+        <tr><td class="m">0x11/12</td><td>Z_SWEEP / Z_STOP（通道遮罩）</td></tr>
+        <tr><td class="m">0x13</td><td>Z_TEMP：讀 AD5933 內部溫度</td></tr>
+        <tr><td class="m">0x20/21/22</td><td>TEC_SET / TEC_ENABLE / TEC_PID</td></tr>
+        <tr><td class="m">0x40/41</td><td>CALIB_READ / CALIB_WRITE</td></tr>
+        <tr><td class="m">0x50 / 0x7F</td><td>CLEAR_FAULT / ENTER_BOOT</td></tr>
+      </tbody></table></div></div>
+  </div>
+  <h3>可靠度機制</h3>
+  <ul class="tight">
+    <li><strong>指令</strong>：PC 等 ACK/NAK，逾時 200 ms 重送最多 3 次；MCU 記住最後 seq，重複的指令只回上次結果，不重複執行。</li>
+    <li><strong>資料</strong>：每點帶掃頻編號與點索引，PC 可檢查缺點；一次掃頻最多 512 點全部存在 MCU RAM，USB 短暫斷線可補送。</li>
+    <li><strong>原始資料上傳</strong>：送 AD5933 原始 R/I 碼，校正在 PC 端套用。原始資料保留，事後可用新的校正值重算。</li>
+    <li><strong>主機心跳</strong>：PC 每秒一次；3 秒沒收到視為斷線，停止掃頻，溫控依設定維持或關閉。</li>
+  </ul>
+</section>
+
+<!-- 09 -->
+<section id="tec">
+  <h2><span class="no">09</span>TEC 溫控設計 <span class="tag">PID 模擬器</span></h2>
+  <p class="sub">SPI2 上掛 ADS1220（讀 NTC）與 16-bit DAC（設定 ADN8834 的 TEC 電流），PID 在 MCU 上以 10 Hz 執行。下方模擬器用一階加延遲熱模型（加熱增益 25 °C、冷卻增益 18 °C、時間常數 40 s、延遲 3 s），可以調參數、關掉 anti-windup，或模擬 TEC 反接，看熱失控偵測何時觸發。</p>
+  <div class="lab">
+    <div class="ctrl">
+      <fieldset><legend>設定</legend>
+        <div class="f"><label for="tSp">設定溫度</label><output id="oSp"></output><input id="tSp" type="range" min="15" max="45" step="0.5" value="37"></div>
+        <div class="f"><label for="tKp">K<sub>p</sub></label><output id="oKp"></output><input id="tKp" type="range" min="0.02" max="1.5" step="0.01" value="0.27"></div>
+        <div class="f"><label for="tKi">K<sub>i</sub> (1/s)</label><output id="oKi"></output><input id="tKi" type="range" min="0" max="0.06" step="0.001" value="0.011"></div>
+      </fieldset>
+      <fieldset><legend>情境</legend>
+        <label class="check"><input type="checkbox" id="tAw" checked> 積分 anti-windup</label>
+        <label class="check"><input type="checkbox" id="tRamp" checked> 設定值斜率限制 1 °C/s</label>
+        <label class="check"><input type="checkbox" id="tRev"> 模擬 TEC 反接（故障）</label>
+      </fieldset>
+      <div class="btns"><button class="btn ghost" id="tSimc" type="button">套用 SIMC 建議值</button></div>
+    </div>
+    <div style="min-width:0">
+      <div class="stats">
+        <div class="stat"><div class="v" id="tOs">—</div><div class="l">過衝</div></div>
+        <div class="stat"><div class="v" id="tSt">—</div><div class="l">進入 ±0.05 °C 時間</div></div>
+        <div class="stat"><div class="v" id="tSs">—</div><div class="l">最後 30 s 誤差</div></div>
+        <div class="stat"><div class="v" id="tFt">—</div><div class="l">故障偵測</div></div>
+      </div>
+      <div class="plots">
+        <div class="plot span2"><div class="ph"><b>溫度</b><span>0 – 400 s</span></div><canvas id="cvT"></canvas>
+          <div class="legend"><span><i style="background:var(--accent)"></i>量測溫度</span><span><i style="background:var(--copper)"></i>設定值（含斜率限制）</span><span><i style="background:var(--bad)"></i>故障觸發</span></div></div>
+        <div class="plot span2"><div class="ph"><b>TEC 輸出</b><span>−1 冷卻 … +1 加熱</span></div><canvas id="cvU"></canvas></div>
+      </div>
+    </div>
+  </div>
+<pre class="code"><span class="kw">static void</span> TecTask(<span class="kw">void</span> *arg) {
+    TickType_t last = xTaskGetTickCount();
+    <span class="kw">for</span> (;;) {
+        vTaskDelayUntil(&amp;last, pdMS_TO_TICKS(100));           <span class="c">/* 10 Hz，不隨執行時間漂移 */</span>
+        supervisor_heartbeat(HB_TEC);
+        <span class="kw">if</span> (!tec.enabled) { tec_output_off(); <span class="kw">continue</span>; }
+        <span class="kw">float</span> t;
+        <span class="kw">if</span> (tec_read_temp(&amp;t) != TEC_SENSOR_OK) { tec_fault(FAULT_NTC_OPEN_SHORT); <span class="kw">continue</span>; }
+        <span class="kw">if</span> (t &gt; cfg.t_max || t &lt; cfg.t_min)     { tec_fault(FAULT_OVER_TEMP);      <span class="kw">continue</span>; }
+        <span class="kw">if</span> (runaway_check(&amp;rw, t, pid.out))      { tec_fault(FAULT_RUNAWAY);        <span class="kw">continue</span>; }
+        <span class="kw">float</span> sp = ramp_step(&amp;ramp, cfg.setpoint, 0.1f);     <span class="c">/* 每週期最多 0.1 °C */</span>
+        <span class="kw">float</span> u  = pid_step(&amp;pid, sp, t, 0.1f);              <span class="c">/* -1 ~ +1，飽和時停止積分 */</span>
+        tec_dac_write(u);                                     <span class="c">/* spi2_mutex，逾時 20 ms 視為故障 */</span>
+        stable_update(&amp;stab, t, cfg.setpoint);               <span class="c">/* 誤差 &lt; 0.05 °C 持續 30 s → READY */</span>
+    }
+}</pre>
+  <p>熱失控判斷：輸出持續超過 ±0.5 達 20 秒、誤差仍大於 0.5 °C，溫度卻沒有往要求的方向移動 0.05 °C 以上，就判定 TEC 反接、NTC 脫落或散熱失效。這種故障單看溫度上下限要很久才抓得到。</p>
+</section>
+
+<!-- 10 -->
+<section id="cal">
+  <h2><span class="no">10</span>阻抗校正</h2>
+  <p class="sub">AD5933 輸出的是未校正的 R/I 碼，必須用已知電阻求出增益係數（gain factor）與系統相位，才能換算成阻抗。每一組「振幅 × PGA × R<sub>FB</sub>」都要各自校正。</p>
+  <div class="grid2">
+    <div class="panel"><h4>換算公式</h4><ul class="tight">
+      <li>Magnitude = √(R² + I²)</li>
+      <li>Gain Factor = 1 / (Z<sub>cal</sub> × Magnitude<sub>cal</sub>)</li>
+      <li>|Z| = 1 / (Gain Factor × Magnitude)</li>
+      <li>相位 = atan2(I, R) − 系統相位<sub>cal</sub></li></ul></div>
+    <div class="panel"><h4>校正流程</h4><ul class="tight">
+      <li>接 0.1% 精密電阻（約在待測範圍中段），全頻段掃一次</li>
+      <li>寬頻掃描時每點都存 GF 與系統相位，量測時內插</li>
+      <li>用已知 RC 網路驗證，誤差需 &lt; 1%</li>
+      <li>記錄校正時 AD5933 晶片溫度，偏離 &gt; 5 °C 時提醒重校</li></ul></div>
+  </div>
+<pre class="code"><span class="kw">def</span> impedance(re: int, im: int, gf: float, sys_phase: float) -&gt; tuple[float, float]:
+    mag = math.hypot(re, im)
+    z = 1.0 / (gf * mag)
+    phase = math.atan2(im, re) - sys_phase
+    <span class="kw">return</span> z, phase          <span class="c"># |Z| (Ω), 相位 (rad)</span></pre>
+</section>
+
+<!-- 11 -->
+<section id="mon">
+  <h2><span class="no">11</span>監控與安全</h2>
+  <p class="sub">三層保護：硬體（不靠韌體）、韌體即時檢查（tTec 每週期）、系統監控（tMonitor + Supervisor）。上電、重置、當機時輸出都停在安全狀態。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>監控項目</th><th>來源</th><th>頻率</th><th>警告</th><th>故障</th><th>動作</th></tr></thead>
+    <tbody>
+      <tr><td>輸入電壓 VIN</td><td class="m">ADC1</td><td class="m">10 Hz</td><td class="m">&lt; 11.0 V</td><td class="m">&lt; 10.0 V</td><td><span class="pill p-bad">關 TEC</span></td></tr>
+      <tr><td>3V3 / 5VA</td><td class="m">ADC1</td><td class="m">10 Hz</td><td class="m">±5%</td><td class="m">±10%</td><td><span class="pill p-bad">停掃頻</span></td></tr>
+      <tr><td>TEC 電流 ITEC</td><td class="m">ADC1</td><td class="m">10 Hz</td><td class="m">&gt; 1.2 A</td><td class="m">&gt; 1.5 A</td><td><span class="pill p-bad">關 TEC</span></td></tr>
+      <tr><td>樣品溫度</td><td class="m">ADS1220</td><td class="m">10 Hz</td><td class="m">偏離 &gt; 1 °C</td><td class="m">&gt; 50 °C</td><td><span class="pill p-bad">關 TEC</span></td></tr>
+      <tr><td>散熱片溫度</td><td class="m">ADC1 NTC</td><td class="m">1 Hz</td><td class="m">&gt; 60 °C</td><td class="m">&gt; 70 °C</td><td><span class="pill p-bad">關 TEC</span></td></tr>
+      <tr><td>AD5933 通訊</td><td class="m">I²C NACK / 逾時</td><td class="m">每筆</td><td class="m">1 次</td><td class="m">復原 3 次失敗</td><td><span class="pill p-warn">匯流排復原 → 斷電重啟</span></td></tr>
+      <tr><td>AD5933 晶片溫度</td><td class="m">內部感測 ±2 °C</td><td class="m">每次掃頻前</td><td class="m">離校正 &gt; 5 °C</td><td class="m">—</td><td><span class="pill p-acc">提醒重校</span></td></tr>
+      <tr><td>ADC 飽和</td><td class="m">R/I 碼</td><td class="m">每點</td><td class="m">任一點</td><td class="m">—</td><td><span class="pill p-acc">標記該點</span></td></tr>
+      <tr><td>PC 連線</td><td class="m">主機心跳</td><td class="m">1 Hz</td><td class="m">—</td><td class="m">3 s 無心跳</td><td><span class="pill p-warn">停掃頻</span></td></tr>
+      <tr><td>任務健康</td><td class="m">心跳 / stack</td><td class="m">200 ms</td><td class="m">stack 餘量 &lt; 25%</td><td class="m">心跳缺 1 s</td><td><span class="pill p-bad">IWDG 重置</span></td></tr>
+    </tbody>
+  </table></div>
+  <h3>I²C 卡死復原</h3>
+  <p>I²C 最常見的現場問題：MCU 在傳輸中途重置，從端還拉著 SDA 等時脈，匯流排永遠忙碌。驅動在逾時後自動執行復原；仍失敗就用負載開關把該顆 AD5933 斷電重啟，另一通道不受影響。</p>
+<pre class="code"><span class="kw">void</span> i2c_bus_recover(i2c_bus_t *b) {
+    HAL_I2C_DeInit(b-&gt;hi2c);
+    gpio_open_drain(b-&gt;scl); gpio_input(b-&gt;sda);
+    <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 9 &amp;&amp; !gpio_read(b-&gt;sda); i++) {   <span class="c">/* 最多 9 個 clock 讓從端吐完 */</span>
+        gpio_low(b-&gt;scl);  delay_us(5);
+        gpio_high(b-&gt;scl); delay_us(5);
+    }
+    i2c_manual_stop(b);                    <span class="c">/* SCL 高時 SDA 由低轉高 */</span>
+    HAL_I2C_Init(b-&gt;hi2c);
+    b-&gt;stats.recover++;
+}</pre>
+  <h3>當機後的追查</h3>
+  <p>F411 沒有 Backup SRAM，故障紀錄放在不被啟動碼清除的 <code>.noinit</code> 區（軟體重置與看門狗重置後仍保留），另把重置計數與故障碼寫進 RTC 備份暫存器（斷電也保留）。HardFault handler 記錄 PC、LR、CFSR、HFSR 與當前任務名；開機讀 <code>RCC-&gt;CSR</code> 判斷重置原因，在 GET_INFO 回給 PC。</p>
+</section>
+
+<!-- 12 -->
+<section id="boot">
+  <h2><span class="no">12</span>Bootloader、更新與設定儲存</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Flash 區段</th><th>位址</th><th>大小</th><th>內容</th></tr></thead>
+    <tbody>
+      <tr><td>Bootloader</td><td class="m">0x0800_0000</td><td class="m">32 KB（Sector 0–1）</td><td>USB 更新、CRC 驗證、跳轉；寫保護</td></tr>
+      <tr><td>Config A / B</td><td class="m">0x0800_8000 / 0x0800_C000</td><td class="m">16 KB ×2（Sector 2–3）</td><td>校正表、序號、PID；兩份輪替寫入</td></tr>
+      <tr><td>Application</td><td class="m">0x0801_0000</td><td class="m">448 KB（Sector 4–7）</td><td>開頭為 image header：版本、長度、CRC32、git hash</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="tight">
+    <li>開機：Bootloader 驗證 App CRC32，正確才跳轉；錯誤停在更新模式等 PC 重燒。</li>
+    <li>Bootloader 本身不經 USB 更新，所以更新途中斷電不會變磚；最後保險是 BOOT0 進 ST ROM DFU。</li>
+    <li>校正表：2 通道 × 振幅 4 檔 × PGA 2 檔 × R<sub>FB</sub> 5 檔，每組存 GF 與相位曲線（壓縮成分段多項式），約 8 KB，放得進一個 16 KB sector。</li>
+    <li>兩份輪替：每筆帶 magic、版本、CRC，寫新的到另一個 sector，斷電最多損失最新一次修改。</li>
+  </ul>
+</section>
+
+<!-- 13 -->
+<section id="host">
+  <h2><span class="no">13</span>PC 端軟體</h2>
+  <p class="sub">Python 套件 <code>thermoz</code> 分四層：link（序列埠、找 sync、CRC）、device（指令 API、重送）、calib（GF 與相位換算）、gui。HIL 自動測試與 GUI 共用 device API。</p>
+<pre class="code"><span class="kw">from</span> thermoz <span class="kw">import</span> Device
+
+<span class="kw">with</span> Device.open(<span class="c">"COM7"</span>) <span class="kw">as</span> dev:
+    dev.tec_set(37.0); dev.tec_enable(True)
+    dev.wait_ready(timeout=300)                         <span class="c"># 等溫控穩定 (READY)</span>
+    dev.z_config(ch=0b11, f_start=2_000, f_stop=100_000, points=100,
+                 settle_cycles=15, vout=<span class="c">"2V"</span>, pga=1, rfb=1_000)
+    sweep = dev.z_sweep(ch=0b11)                        <span class="c"># 回傳原始 R/I + 溫度 + 時間戳</span>
+    z = dev.calib.apply(sweep)                          <span class="c"># 套用校正 → |Z|、相位</span>
+    z.to_hdf5(<span class="c">"run_001.h5"</span>)                             <span class="c"># 附序號、韌體版本、校正版本</span></pre>
+</section>
+
+<!-- 14 -->
+<section id="test">
+  <h2><span class="no">14</span>驗證計畫</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>層級</th><th>項目</th><th>方法</th><th>通過標準</th></tr></thead>
+    <tbody>
+      <tr><td>單元</td><td>封包、CRC、PID、頻率碼、校正換算</td><td>Ceedling + pytest，CI 自動跑</td><td class="m">純邏輯覆蓋率 &gt; 80%</td></tr>
+      <tr><td>Bring-up</td><td>I²C 波形、上拉、晶片回應</td><td>示波器、邏輯分析儀</td><td>上升時間 &lt; 300 ns（Fast-mode）</td></tr>
+      <tr><td>量測</td><td>精密電阻 1 k / 10 k / 100 k / 1 MΩ</td><td>全頻段掃描</td><td class="m">誤差 &lt; 0.5%</td></tr>
+      <tr><td>量測</td><td>已知 RC 網路（模擬 Randles）</td><td>和 LCR meter 比對</td><td class="m">|Z| &lt; 1%、相位 &lt; 1°</td></tr>
+      <tr><td>量測</td><td>重複性</td><td>同樣品連續 100 次掃頻</td><td class="m">CV &lt; 0.2%</td></tr>
+      <tr><td>溫控</td><td>步階 25 → 37 °C / 10 分鐘穩定度</td><td>記錄曲線</td><td class="m">120 s 內穩定 / ±0.05 °C</td></tr>
+      <tr><td>故障注入</td><td>拔 NTC、短接 SDA、拔 USB、任務卡死</td><td>治具 + 除錯指令</td><td>&lt; 200 ms 進 FAULT；I²C 自動復原；1 s 內 IWDG 重置並回報</td></tr>
+      <tr><td>雜訊</td><td>TEC 開 / 關下量同一電阻</td><td>各 50 次</td><td>差異在重複性範圍內</td></tr>
+      <tr><td>長時間</td><td>72 小時每分鐘掃頻一次</td><td>自動腳本</td><td>無重置、stack 高水位不變</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 15 -->
+<section id="plan">
+  <h2><span class="no">15</span>時程與風險</h2>
+  <div class="grid2">
+    <div>
+      <h3 style="margin-top:0">里程碑（1 位韌體工程師，約 9 週）</h3>
+      <ol class="tl">
+        <li><span class="wk">W1</span><h4>Bring-up</h4><p>Nucleo + EVAL-AD5933EBZ：USB CDC 回送、I²C 讀寫、單點量測</p></li>
+        <li><span class="wk">W2</span><h4>RTOS 骨架與協定</h4><p>任務、佇列、封包編解碼、GET_INFO；PC link 層</p></li>
+        <li><span class="wk">W3–4</span><h4>AD5933 driver 與雙通道掃頻</h4><p>頻率碼、掃頻狀態機、I²C 復原、校正流程</p></li>
+        <li><span class="wk">W5</span><h4>TEC 閉迴路</h4><p>NTC 校正、PID 調參、熱失控偵測</p></li>
+        <li><span class="wk">W6</span><h4>監控與安全</h4><p>系統狀態機、故障處理、看門狗、故障紀錄</p></li>
+        <li><span class="wk">W7</span><h4>Bootloader 與設定儲存</h4><p>USB 更新、校正表存取</p></li>
+        <li><span class="wk">W8–9</span><h4>驗證與文件</h4><p>精度測試、故障注入、72 h 長測、報告</p></li>
+      </ol>
+    </div>
+    <div>
+      <h3 style="margin-top:0">主要風險</h3>
+      <div class="tbl narrow"><table>
+        <thead><tr><th>風險</th><th>對策</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill p-bad">高</span> 低阻抗或低頻量測不準</td><td>加前端緩衝（參考 ADI CN-0217）、選對 R<sub>FB</sub>；低頻用外部低速 MCLK</td></tr>
+          <tr><td><span class="pill p-bad">高</span> AD5933 輸出 DC 偏壓流過樣品</td><td>AC 耦合，避免電化學樣品被極化</td></tr>
+          <tr><td><span class="pill p-warn">中</span> TEC 切換雜訊影響量測</td><td>電源分開、單點接地；早期就做 TEC 開關比較</td></tr>
+          <tr><td><span class="pill p-warn">中</span> I²C 現場卡死</td><td>自動復原 + 負載開關斷電重啟</td></tr>
+          <tr><td><span class="pill p-ok">低</span> 未來要更快或更多通道</td><td>driver 抽象化；可換 AD5940（SPI、可到 200 kHz）</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- 16 -->
+<section id="qa">
+  <h2><span class="no">16</span>主管追問 Q&amp;A</h2>
+  <p class="sub">審查時最常被追問的問題，可依分類篩選或搜尋關鍵字。每題附建議回答與可補充的細節。</p>
+  <div class="qa-bar" role="toolbar" aria-label="篩選分類">
+    <span id="qaCats" style="display:contents"></span>
+    <span class="sp"></span>
+    <input id="qaSearch" type="search" placeholder="搜尋，例如 I2C、看門狗" aria-label="搜尋問題">
+    <span class="count" id="qaCount"></span>
+    <button class="act" id="qaOpen" type="button">全部展開</button>
+    <button class="act" id="qaClose" type="button">全部收合</button>
+  </div>
+  <div class="qa" id="qaList"></div>
+</section>
+
+<footer>ThermoZ TZ-2 · 文件版本 Rev B · 2026-12-02 · 實驗台與 PID 模擬為示意模型；腳位與數值為設計建議，需以實際 BOM、CubeMX 與量測結果確認。</footer>
+</main>
+</div>
+
+<script>
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function col(){const s=getComputedStyle(document.documentElement);const g=n=>s.getPropertyValue(n).trim();
+  return {fg:g('--fg'),muted:g('--muted'),line:g('--line'),strong:g('--line-strong'),accent:g('--accent'),copper:g('--copper'),bad:g('--bad'),ok:g('--ok'),surface:g('--surface')};}
+const fOhm=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toPrecision(3)+" MΩ":a>=1e3?(v/1e3).toPrecision(3)+" kΩ":v.toPrecision(3)+" Ω";};
+const fOhmS=v=>{const a=Math.abs(v);return a>=1e6?+(v/1e6).toFixed(2)+"M":a>=1e3?+(v/1e3).toFixed(1)+"k":+v.toFixed(0)+"";};
+const fCap=v=>v>=1e-6?(v*1e6).toPrecision(3)+" µF":v>=1e-9?(v*1e9).toPrecision(3)+" nF":(v*1e12).toPrecision(3)+" pF";
+const fHz=v=>v>=1e3?+(v/1e3).toFixed(2)+" kHz":+v.toFixed(1)+" Hz";
+const fHzS=v=>v>=1e3?+(v/1e3).toFixed(0)+"k":+v.toFixed(0)+"";
+const hex=(v,d)=>"0x"+(v>>>0).toString(16).toUpperCase().padStart(d,"0");
+const logMap=(v,lo,hi)=>lo*Math.pow(hi/lo,v/100);
+let seed=1;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
+const gauss=()=>{let s=0;for(let i=0;i<4;i++)s+=rnd();return (s-2)*1.73;};
+
+function setupCv(cv,h){const w=Math.max(200,cv.clientWidth||cv.parentNode.clientWidth-20);const d=window.devicePixelRatio||1;
+  cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.height=h+"px";const ctx=cv.getContext("2d");ctx.setTransform(d,0,0,d,0,0);return {ctx,w,h};}
+function nrm(v,a){return a.log?(Math.log10(v)-Math.log10(a.min))/(Math.log10(a.max)-Math.log10(a.min)):(v-a.min)/(a.max-a.min);}
+function ticks(a){
+  if(a.ticks)return a.ticks;
+  if(a.log){const out=[];for(let e=Math.floor(Math.log10(a.min));e<=Math.ceil(Math.log10(a.max));e++){for(const m of [1,2,5]){const v=m*Math.pow(10,e);if(v>=a.min*0.999&&v<=a.max*1.001)out.push(v);}}
+    return out.length>7?out.filter(v=>Math.abs(Math.log10(v)%1)<1e-9||Math.abs(Math.log10(v)%1-1)<1e-9):out;}
+  const raw=(a.max-a.min)/(a.n||5),mag=Math.pow(10,Math.floor(Math.log10(raw))),r=raw/mag;
+  const st=(r<1.5?1:r<3?2:r<7?5:10)*mag;const out=[];for(let v=Math.ceil(a.min/st)*st;v<=a.max+st*1e-6;v+=st)out.push(Math.round(v/st)*st);return out;}
+function chart(cv,o){
+  const {ctx,w,h}=setupCv(cv,o.h);const c=col();
+  const L=o.L||50,R=12,T=10,B=26,pw=w-L-R,ph=h-T-B;
+  const sx=v=>L+pw*nrm(v,o.x),sy=v=>T+ph*(1-nrm(v,o.y));
+  ctx.clearRect(0,0,w,h);ctx.font='10.5px "JetBrains Mono",ui-monospace,monospace';ctx.lineWidth=1;
+  ctx.strokeStyle=c.line;ctx.fillStyle=c.muted;
+  ticks(o.x).forEach(t=>{const x=Math.round(sx(t))+.5;ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ph);ctx.stroke();ctx.textAlign="center";ctx.fillText(o.x.fmt(t),x,T+ph+14);});
+  ticks(o.y).forEach(t=>{const y=Math.round(sy(t))+.5;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(L+pw,y);ctx.stroke();ctx.textAlign="right";ctx.fillText(o.y.fmt(t),L-6,y+3.5);});
+  ctx.strokeStyle=c.strong;ctx.strokeRect(L+.5,T+.5,pw,ph);
+  ctx.textAlign="right";ctx.fillText(o.x.label||"",L+pw-2,T+ph-4);
+  ctx.textAlign="left";ctx.fillText(o.y.label||"",L+5,T+12);
+  ctx.save();ctx.beginPath();ctx.rect(L,T,pw,ph);ctx.clip();
+  (o.vl||[]).forEach(v=>{ctx.strokeStyle=c[v.c]||v.c;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(sx(v.x),T);ctx.lineTo(sx(v.x),T+ph);ctx.stroke();ctx.setLineDash([]);});
+  (o.hl||[]).forEach(v=>{ctx.strokeStyle=c[v.c]||v.c;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(L,sy(v.y));ctx.lineTo(L+pw,sy(v.y));ctx.stroke();ctx.setLineDash([]);});
+  o.series.forEach(s=>{
+    const clr=c[s.c]||s.c;
+    if(s.kind==="dots"){s.pts.forEach(p=>{ctx.fillStyle=p[2]?c.bad:clr;ctx.beginPath();ctx.arc(sx(p[0]),sy(p[1]),s.r||2.6,0,Math.PI*2);ctx.fill();});}
+    else{ctx.strokeStyle=clr;ctx.lineWidth=s.w||1.5;if(s.dash)ctx.setLineDash(s.dash);ctx.beginPath();let first=true;
+      s.pts.forEach(p=>{const x=sx(p[0]),y=sy(p[1]);if(!isFinite(x)||!isFinite(y))return;first?ctx.moveTo(x,y):ctx.lineTo(x,y);first=false;});ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1;}
+  });
+  ctx.restore();
+}
+
+/* ---------- diagram ---------- */
+const DIAG={
+ pc:["PC 主機","Python thermoz 套件",["link / device / calib / gui 四層，HIL 測試與 GUI 共用 device API","收到的是原始 R/I 碼，校正在 PC 端套用，可用新校正值重算舊資料","GUI：pyqtgraph 即時 Nyquist、Bode、溫度曲線與故障事件"],"#host"],
+ mcu:["STM32F411RE","Cortex-M4F 100 MHz · 128 KB RAM · 512 KB Flash",["資料量 < 30 KB/s，F411 綽綽有餘，記憶體使用約 50%","沒有 D-cache 與多 RAM 區，DMA 不會有一致性問題","3 組 I²C、5 組 SPI、USB OTG FS，周邊剛好夠用"],"#rtos"],
+ tim:["TIM2 時間戳","32-bit 計數器 @ 1 MHz",["每個量測點與溫度讀值都帶 µs 時間戳","溢位中斷延伸成 64-bit，避免 71 分鐘回繞","PC 端可對齊兩通道與溫度資料"],"#rtos"],
+ usb:["USB OTG FS","CDC-ACM 虛擬 COM",["Windows 10 以後免驅動","每點 24 B，雙通道最壞約 30 KB/s，使用率 < 4%","48 MHz 必須來自 HSE + PLL，內部 RC 精度不夠"],"#usb"],
+ iwdg:["IWDG 獨立看門狗","1 s 逾時 · LSI 時脈",["每個任務有心跳位元，全部到齊才餵狗","監督任務優先權刻意放低，CPU 被佔滿時也會觸發重置","主時脈故障時 IWDG 仍可運作"],"#rtos"],
+ noinit:[".noinit 故障紀錄","重置後保留的 RAM 區",["HardFault 時寫入 PC、LR、CFSR、HFSR、任務名","搭配 RTC 備份暫存器保存重置計數（斷電也保留）","開機後由 GET_INFO 回報給 PC"],"#mon"],
+ i2c1:["I²C1 → AD5933 #1","PB8 SCL · PB9 SDA · 400 kHz",["AD5933 位址固定 0x0D，所以一條匯流排只能掛一顆","由 tZ1 任務獨佔，不需要 mutex","逾時後自動做 9-clock 匯流排復原"],"#mon"],
+ i2c2:["I²C2 → AD5933 #2","PB10 SCL · PB3 SDA · 400 kHz",["與 I²C1 完全獨立，一條卡死不影響另一條","由 tZ2 任務獨佔","上拉 2.2 kΩ，上升時間需 < 300 ns"],"#mon"],
+ spi2:["SPI2 → TEC","1 MHz · Mode 1 · 兩個 CS",["ADS1220 讀 NTC、DAC 設定 TEC 電流","10 Hz 迴路，低速即可，減少 EMI","兩顆共用匯流排，以具優先權繼承的 mutex 保護"],"#tec"],
+ adc:["ADC1 + DMA","12-bit 掃描模式",["VIN、3V3、5VA、TEC 電流與電壓、散熱片 NTC","DMA 環形緩衝，tMonitor 每 100 ms 取平均","超過門檻送 EVENT，嚴重時進 FAULT"],"#mon"],
+ z1:["AD5933 #1","阻抗轉換器 · DDS + 12-bit 1 MSPS ADC + 1024 點 DFT",["只有 I²C 介面、沒有中斷腳，量測完成要輪詢狀態暫存器","每點輸出 16-bit 實部與虛部，需校正後才是阻抗","只支援線性掃頻；對數掃頻要逐點重設起始頻率"],"#lab"],
+ z2:["AD5933 #2","與 #1 相同，獨立通道",["與 #1 共用 MCLK，兩顆頻率完全一致","沒有同步腳，兩顆啟動時間差約一個 I²C 交易（< 0.2 ms）","故障時可單獨斷電重啟"],"#lab"],
+ mclk:["共用 MCLK","外部 16 MHz 振盪器，低頻模式改 2 MHz",["兩顆 AD5933 用同一時脈，激發頻率一致","低頻時 DFT 視窗（1024 點）要涵蓋足夠週期，需降低 MCLK","在實驗台把 MCLK 改成 2 MHz 可以看到低頻警告消失"],"#lab"],
+ afe:["類比前端","AC 耦合 · 緩衝放大 · R_FB",["AD5933 輸出帶 DC 偏壓，電化學樣品需 AC 耦合避免極化","量測 < 1 kΩ 需外加緩衝（參考 ADI CN-0217）","R_FB 約等於最小待測阻抗，太小訊號弱、太大會飽和"],"#lab"],
+ tec:["TEC 溫控子系統","ADS1220 + DAC + ADN8834",["PI 控制 10 Hz，含 anti-windup 與斜率限制","誤差 < 0.05 °C 持續 30 s 才進 READY，允許掃頻","熱失控偵測可在 20 s 內抓到 TEC 反接"],"#tec"],
+ safe:["硬體過溫保護","第二顆 NTC + 比較器",["超溫直接拉低 TEC_EN，不經過 MCU","韌體當機、看門狗重置期間仍然有效","TEC_EN 外部下拉，上電預設關閉"],"#mon"],
+ pwr:["電源與監控","12 V 輸入 · 5 VA · 3V3",["類比 5 VA 與 TEC 電源分開走線、單點接地","ADC 監控各電源軌與 TEC 電流","AD5933 電源經負載開關，可單獨重啟"],"#mon"],
+};
+const hits=[...document.querySelectorAll(".hit")];
+function showDiag(k){const d=DIAG[k];if(!d)return;
+  hits.forEach(h=>h.classList.toggle("sel",h.dataset.k===k));
+  $("dpanel").innerHTML=`<div><div class="t">${esc(d[0])}</div><div class="s">${esc(d[1])}</div></div><div><ul>${d[2].map(x=>`<li>${esc(x)}</li>`).join("")}</ul><a href="${d[3]}">相關章節 →</a></div>`;}
+hits.forEach(h=>{h.addEventListener("click",()=>showDiag(h.dataset.k));h.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();showDiag(h.dataset.k);}});});
+showDiag("z1");
+
+/* ---------- AD5933 lab ---------- */
+const FSM=["待機","寫入參數","Init 起始頻率","啟動掃頻","輪詢狀態","讀取 R/I","遞增頻率","完成 / 省電"];
+$("fsm").innerHTML=FSM.map((s,i)=>`<span data-i="${i}">${s}</span>`).join("");
+function fsmSet(i,done){document.querySelectorAll("#fsm span").forEach(el=>{const j=+el.dataset.i;el.classList.toggle("on",j===i);el.classList.toggle("done",done&&j<=i);});}
+const RANGE_V={0:2.0,3:1.0,2:0.4,1:0.2};
+const CMD={INIT:1,START:2,INC:3,PDOWN:0xA,STBY:0xB};
+let L={},meas=[],timer=null,idx=0;
+function readLab(){
+  const Rs=logMap(+$("sRs").value,10,10000),Rct=logMap(+$("sRct").value,100,1e6),C=logMap(+$("sCdl").value,1e-10,1e-6);
+  $("oRs").textContent=fOhm(Rs);$("oRct").textContent=fOhm(Rct);$("oCdl").textContent=fCap(C);
+  let f0=+$("sF0").value||1000,f1=+$("sF1").value||100000,n=Math.round(+$("sN").value||100);
+  n=Math.min(512,Math.max(2,n));if(f1<f0)[f0,f1]=[f1,f0];
+  const mclk=+$("sMclk").value,range=+$("sRange").value,pga=+$("sPga").value,rfb=+$("sRfb").value,set=Math.max(0,Math.min(2044,Math.round(+$("sSet").value||0))),mode=$("sMode").value;
+  const freqs=[];for(let i=0;i<n;i++)freqs.push(mode==="lin"?f0+(f1-f0)*i/(n-1):f0*Math.pow(f1/f0,i/(n-1)));
+  L={Rs,Rct,C,f0,f1,n,mclk,range,pga,rfb,set,mode,freqs,V:RANGE_V[range],ext:mclk!==16776000};
+}
+function zModel(f){const w=2*Math.PI*f,a=w*L.Rct*L.C,den=1+a*a;return {re:L.Rs+L.Rct/den,im:-L.Rct*a/den};}
+function codeOf(f){return Math.round(f/(L.mclk/4)*134217728);}
+function ctrlHi(cmd){return (cmd<<4)|(L.range<<1)|(L.pga===1?1:0);}
+function settleReg(){let c=L.set,m=0,mul=1;if(c>1022){m=3;mul=4;c=Math.ceil(c/4);}else if(c>511){m=1;mul=2;c=Math.ceil(c/2);}return {reg:(m<<9)|Math.min(511,c),mul,c:Math.min(511,c)};}
+function winCycles(f){return f*1024*16/L.mclk;}
+function fmax(){return Math.min(100000,L.mclk/160);}
+function sysPh(f){return 0.25+2*Math.PI*f*1.2e-6;}
+function gainK(){return 8000*(L.V/2)*L.pga*L.rfb;}
+function measure(f){
+  const z=zModel(f),mag=Math.hypot(z.re,z.im),th=Math.atan2(z.im,z.re);
+  const K=gainK(),M=K/mag,raw=sysPh(f)-th,cyc=winCycles(f);
+  const leak=cyc<3?0.03/Math.max(cyc,0.2):0;
+  const sig=1.5+M*(0.0015+leak);
+  let R=M*Math.cos(raw)+gauss()*sig,I=M*Math.sin(raw)+gauss()*sig,sat=false;
+  if(Math.abs(R)>32767||Math.abs(I)>32767)sat=true;
+  R=Math.max(-32768,Math.min(32767,Math.round(R)));I=Math.max(-32768,Math.min(32767,Math.round(I)));
+  const Mm=Math.hypot(R,I)||1,Zm=K/Mm,ph=-(Math.atan2(I,R)-sysPh(f));
+  return {f,R,I,sat,low:Mm<60,Zm,ph,re:Zm*Math.cos(ph),im:Zm*Math.sin(ph)};
+}
+function sweepTime(){
+  const sr=settleReg(),dft=1024*16/L.mclk;let t=0;
+  L.freqs.forEach(f=>{t+=(L.set)/f+dft+(L.mode==="lin"?0.0008:0.0013+(L.set)/f);});
+  return t+0.002;
+}
+function fmtT(s){return s>=1?s.toFixed(2)+" s":(s*1000).toFixed(0)+" ms";}
+function regTable(){
+  const sr=settleReg(),inc=L.mode==="lin"?(L.f1-L.f0)/(L.n-1):0,lo=L.ext?0x08:0x00;
+  const rows=[
+   ["Control（Init）","0x80–0x81",hex((ctrlHi(CMD.INIT)<<8)|lo,4),`D15–12=0001 Init；振幅 ${$("sRange").selectedOptions[0].text}；PGA ${L.pga===1?"×1":"×5"}；${L.ext?"外部":"內部"} MCLK`],
+   ["Start Frequency","0x82–0x84",hex(codeOf(L.f0),6),`${fHz(L.f0)} → 碼 = f ÷ (MCLK/4) × 2²⁷`],
+   ["Frequency Increment","0x85–0x87",hex(codeOf(inc),6),L.mode==="lin"?`每步 ${fHz(inc)}`:"對數模式：設 0，每點改寫 Start Frequency"],
+   ["Number of Increments","0x88–0x89",hex(L.mode==="lin"?L.n-1:0,4),L.mode==="lin"?`${L.n-1} 次（最多 511）`:"對數模式：每點 0 次"],
+   ["Settling Time Cycles","0x8A–0x8B",hex(sr.reg,4),`${sr.c} 週期 × ${sr.mul}；切換頻率後等這麼多週期才開始 DFT`],
+   ["Status（讀）","0x8F","—","D1=資料有效、D2=掃頻完成、D0=溫度有效"],
+   ["Real / Imaginary（讀）","0x94–0x97","—","16-bit 二補數，block read 4 bytes"],
+  ];
+  $("regBody").innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="m">${r[1]}</td><td class="m">${r[2]}</td><td>${esc(r[3])}</td></tr>`).join("");
+}
+function labWarn(){
+  const w=[],cyc=winCycles(L.f0);
+  if(L.f1>fmax())w.push(["bad",`結束頻率超過此 MCLK 的建議上限 ${fHz(fmax())}`]);
+  if(cyc<1)w.push(["bad",`起始頻率的 DFT 視窗只涵蓋 ${cyc.toFixed(2)} 個週期，結果不可信；請降低 MCLK 或提高起始頻率`]);
+  else if(cyc<3)w.push(["warn",`起始頻率的 DFT 視窗只有 ${cyc.toFixed(1)} 個週期，低頻點誤差會變大`]);
+  const zs=L.freqs.map(f=>{const z=zModel(f);return Math.hypot(z.re,z.im);}),zmin=Math.min(...zs),zmax=Math.max(...zs),K=gainK();
+  if(K/zmin>30000)w.push(["bad",`最小阻抗 ${fOhm(zmin)} 會讓 ADC 飽和，請降低 R_FB、振幅或 PGA`]);
+  if(K/zmax<60)w.push(["warn",`最大阻抗 ${fOhm(zmax)} 時訊號太小，請提高 R_FB 或 PGA`]);
+  if(!w.length)w.push(["ok","設定合理：無飽和、DFT 週期足夠"]);
+  $("labWarn").innerHTML=w.map(x=>`<span class="pill p-${x[0]}" style="white-space:normal;border-radius:4px;padding:3px 8px">${esc(x[1])}</span>`).join("");
+}
+function drawLab(){
+  const th=L.freqs.length>1?(()=>{const out=[];const a=Math.min(...L.freqs),b=Math.max(...L.freqs);for(let i=0;i<=160;i++){const f=a*Math.pow(b/a,i/160);out.push([f,zModel(f)]);}return out;})():[];
+  const all=th.map(p=>[p[1].re,-p[1].im]).concat(meas.filter(m=>!m.sat).map(m=>[m.re,-m.im]));
+  const mx=Math.max(1,...all.map(p=>Math.max(p[0],p[1])))*1.08;
+  const cv=$("cvNy"),w=Math.max(200,cv.clientWidth||300),hh=Math.min(320,Math.max(220,w*0.75));
+  const pw=w-62,ph=hh-36;
+  chart(cv,{h:hh,L:50,x:{min:0,max:mx,fmt:fOhmS,label:"Re(Z) Ω"},y:{min:0,max:mx*ph/pw,fmt:fOhmS,label:"−Im(Z) Ω"},
+    series:[{pts:th.map(p=>[p[1].re,-p[1].im]),c:"strong",w:1.5},{kind:"dots",pts:meas.map(m=>[m.re,-m.im,m.sat||m.low]),c:"accent"}]});
+  const fa=Math.min(...L.freqs),fb=Math.max(...L.freqs);
+  const zs=th.map(p=>Math.hypot(p[1].re,p[1].im)).concat(meas.map(m=>m.Zm));
+  const zlo=Math.max(1,Math.min(...zs)*0.7),zhi=Math.max(...zs)*1.4;
+  chart($("cvMag"),{h:150,L:50,x:{min:fa,max:fb,log:fb/fa>3,fmt:fHzS,label:"Hz"},y:{min:zlo,max:zhi,log:true,fmt:fOhmS,label:"|Z| Ω"},
+    series:[{pts:th.map(p=>[p[0],Math.hypot(p[1].re,p[1].im)]),c:"strong"},{kind:"dots",pts:meas.map(m=>[m.f,m.Zm,m.sat||m.low]),c:"accent",r:2.2}]});
+  const phs=th.map(p=>Math.atan2(p[1].im,p[1].re)*180/Math.PI);const pmin=Math.min(-10,Math.floor(Math.min(...phs,...meas.map(m=>m.ph*180/Math.PI))/10)*10-5);
+  chart($("cvPh"),{h:140,L:50,x:{min:fa,max:fb,log:fb/fa>3,fmt:fHzS,label:"Hz"},y:{min:Math.max(-95,pmin),max:5,fmt:v=>v+"°",label:"相位"},
+    series:[{pts:th.map((p,i)=>[p[0],phs[i]]),c:"strong"},{kind:"dots",pts:meas.map(m=>[m.f,m.ph*180/Math.PI,m.sat||m.low]),c:"accent",r:2.2}]});
+}
+function stats(){
+  $("stPts").textContent=`${meas.length} / ${L.n}`;
+  $("stSat").textContent=meas.filter(m=>m.sat).length;$("stLow").textContent=meas.filter(m=>m.low&&!m.sat).length;
+  $("stTime").textContent=fmtT(sweepTime());$("prog").style.width=(meas.length/L.n*100)+"%";
+}
+const con=$("console");let lines=[];
+function log(cls,t){lines.push(`<span class="${cls}">${esc(t)}</span>`);if(lines.length>400)lines=lines.slice(-300);}
+function flush(){con.innerHTML=lines.join("\n");con.scrollTop=con.scrollHeight;}
+function startLog(){
+  const sr=settleReg(),inc=(L.f1-L.f0)/(L.n-1);lines=[];
+  log("n",`# ${L.mode==="lin"?"線性":"對數"}掃頻 ${fHz(L.f0)} → ${fHz(L.f1)}，${L.n} 點，I2C 位址 0x0D`);
+  log("w",`W 0x80 ← ${hex(ctrlHi(CMD.STBY),2)}         Standby`);
+  log("w",`W 0x82..84 ← ${hex(codeOf(L.f0),6)}   起始頻率 ${fHz(L.f0)}`);
+  if(L.mode==="lin"){log("w",`W 0x85..87 ← ${hex(codeOf(inc),6)}   遞增 ${fHz(inc)}`);log("w",`W 0x88..89 ← ${hex(L.n-1,4)}     遞增次數 ${L.n-1}`);}
+  log("w",`W 0x8A..8B ← ${hex(sr.reg,4)}     穩定 ${sr.c}×${sr.mul} 週期`);
+  log("w",`W 0x80 ← ${hex(ctrlHi(CMD.INIT),2)}         Init（以起始頻率激發樣品）`);
+  log("n",`… vTaskDelay(init_settle_ms)`);
+  log("w",`W 0x80 ← ${hex(ctrlHi(CMD.START),2)}         Start Sweep`);
+}
+function pointLog(m,i){
+  if(L.mode==="log"&&i>0){log("w",`W 0x82..84 ← ${hex(codeOf(m.f),6)}   改寫起始頻率 ${fHz(m.f)}`);log("w",`W 0x80 ← ${hex(ctrlHi(CMD.INIT),2)} / ${hex(ctrlHi(CMD.START),2)}  Init + Start`);}
+  const polls=1+Math.floor((L.set/m.f+1024*16/L.mclk)*1000);
+  log("r",`R 0x8F → 0x02  資料有效（輪詢 ${polls} 次）`);
+  const flag=m.sat?"  ⚠ ADC 飽和":m.low?"  ⚠ 訊號過小":"";
+  log(m.sat||m.low?"e":"r",`R 0x94..97 → R=${String(m.R).padStart(6)} I=${String(m.I).padStart(6)}  f=${fHz(m.f)}  |Z|=${fOhm(m.Zm)} ∠${(m.ph*180/Math.PI).toFixed(1)}°${flag}`);
+  if(i<L.n-1&&L.mode==="lin")log("w",`W 0x80 ← ${hex(ctrlHi(CMD.INC),2)}         Increment Frequency`);
+}
+function endLog(){log("r",`R 0x8F → 0x06  掃頻完成`);log("w",`W 0x80 ← ${hex(ctrlHi(CMD.PDOWN),2)}         Power-down`);log("n",`# 完成 ${meas.length} 點，實際約需 ${fmtT(sweepTime())}`);}
+function resetLab(){stopRun();readLab();meas=[];idx=0;seed=7;regTable();labWarn();stats();drawLab();fsmSet(0,false);lines=[];log("n","# 按「開始掃頻」模擬韌體與 AD5933 的 I²C 交易");flush();}
+function stepRun(){
+  if(idx>=L.n){endLog();flush();fsmSet(7,true);stopRun();return;}
+  const m=measure(L.freqs[idx]);meas.push(m);pointLog(m,idx);idx++;
+  fsmSet(idx<L.n?(idx%2?5:6):7,true);stats();drawLab();flush();
+}
+function stopRun(){if(timer){clearInterval(timer);timer=null;}$("bRun").disabled=false;$("bStop").disabled=true;}
+$("bRun").onclick=()=>{readLab();meas=[];idx=0;seed=7;regTable();labWarn();startLog();fsmSet(3,true);flush();
+  $("bRun").disabled=true;$("bStop").disabled=false;const d=Math.max(8,Math.min(60,2500/L.n));timer=setInterval(stepRun,d);};
+$("bStop").onclick=()=>{stopRun();log("n","# 使用者停止 → Z_STOP，送 Power-down");flush();};
+$("bNow").onclick=()=>{if(!timer){readLab();meas=[];idx=0;seed=7;regTable();labWarn();startLog();}stopRun();
+  while(idx<L.n){const m=measure(L.freqs[idx]);meas.push(m);pointLog(m,idx);idx++;}endLog();flush();fsmSet(7,true);stats();drawLab();};
+["sRs","sRct","sCdl","sRange","sPga","sRfb","sMclk","sF0","sF1","sN","sSet","sMode"].forEach(id=>$(id).addEventListener("input",resetLab));
+
+/* ---------- PID sim ---------- */
+function simTec(){
+  const sp=+$("tSp").value,Kp=+$("tKp").value,Ki=+$("tKi").value,aw=$("tAw").checked,ramp=$("tRamp").checked,rev=$("tRev").checked;
+  $("oSp").textContent=sp.toFixed(1)+" °C";$("oKp").textContent=Kp.toFixed(2);$("oKi").textContent=Ki.toFixed(3);
+  const dt=0.1,N=4000,tau=40,D=30,Ta=25;let T=25,I=0,spr=25,fault=null,hist=[],uq=new Array(D).fill(0),run=0,runSign=0;
+  seed=11;const out=[];
+  for(let k=0;k<N;k++){
+    const t=k*dt,Tm=T+gauss()*0.004;
+    spr=ramp?spr+Math.max(-0.1,Math.min(0.1,sp-spr)):sp;
+    let u=0;
+    if(!fault){
+      const e=spr-Tm,un=Kp*e+I;u=Math.max(-1,Math.min(1,un));
+      const sat=un!==u;if(!(aw&&sat&&Math.sign(e)===Math.sign(un)))I+=Ki*e*dt;
+      if(Math.abs(u)>0.5&&Math.sign(u)===runSign){run++;}else{run=Math.abs(u)>0.5?1:0;runSign=Math.sign(u);}
+      if(run>=200&&Math.abs(e)>0.5){const T20=hist[k-200];if(runSign*(Tm-T20)<0.05)fault={t,why:"熱失控"};}
+      if(Tm>50||Tm<10)fault={t,why:"溫度超限"};
+      if(fault)u=0;
+    }
+    hist.push(Tm);uq.push(u);const ud=uq.shift();
+    let eff=ud>0?25*ud:18*ud;if(rev)eff=-eff;
+    T+=dt*(Ta+eff-T)/tau;
+    if(k%5===0)out.push([t,Tm,spr,u]);
+  }
+  const dir=Math.sign(sp-25)||1;let os=0,last=-1;
+  out.forEach(p=>{os=Math.max(os,dir*(p[1]-sp));if(Math.abs(p[1]-sp)>0.05)last=p[0];});
+  const tail=out.filter(p=>p[0]>=370),ss=tail.reduce((a,p)=>a+Math.abs(p[1]-sp),0)/tail.length;
+  $("tOs").textContent=fault?"—":Math.max(0,os).toFixed(2)+" °C";
+  $("tSt").textContent=fault?"—":last<0?"0 s":last>=399?"未穩定":(last+0.5).toFixed(0)+" s";
+  $("tSs").textContent=fault?"—":ss.toFixed(3)+" °C";
+  $("tFt").innerHTML=fault?`<span style="color:var(--bad)">${fault.why} @ ${fault.t.toFixed(0)} s</span>`:`<span style="color:var(--ok)">正常</span>`;
+  const ts=out.map(p=>p[1]).concat([sp,25]),lo=Math.floor(Math.min(...ts)-1),hi=Math.ceil(Math.max(...ts)+1);
+  const vl=fault?[{x:fault.t,c:"bad"}]:[];
+  chart($("cvT"),{h:220,L:44,x:{min:0,max:400,fmt:v=>v+"s",label:"時間"},y:{min:lo,max:hi,fmt:v=>v+"°",label:"°C"},vl,
+    series:[{pts:out.map(p=>[p[0],p[2]]),c:"copper",dash:[5,4]},{pts:out.map(p=>[p[0],p[1]]),c:"accent",w:2}]});
+  chart($("cvU"),{h:130,L:44,x:{min:0,max:400,fmt:v=>v+"s",label:"時間"},y:{min:-1.1,max:1.1,ticks:[-1,-0.5,0,0.5,1],fmt:v=>v,label:"u"},vl,hl:[{y:0,c:"strong"}],
+    series:[{pts:out.map(p=>[p[0],p[3]]),c:"copper",w:1.5}]});
+}
+["tSp","tKp","tKi","tAw","tRamp","tRev"].forEach(id=>$(id).addEventListener("input",simTec));
+$("tSimc").onclick=()=>{$("tKp").value=0.27;$("tKi").value=0.011;simTec();};
+
+/* ---------- Q&A ---------- */
+const QA=[
+ ["AD5933","AD5933 是 I²C，原本說用 SPI 控制，為什麼改？","AD5933 只有 I²C 介面。位址固定 0x0D 且沒有位址選擇腳，兩顆不能掛同一條匯流排，所以用 I²C1、I²C2 各接一顆。TEC 那組仍是 SPI。","替代方案是一條 I²C 加 TCA9548A mux，但多一顆料、多一層延遲與故障點；F411 有 3 組 I²C，直接分開最單純。"],
+ ["AD5933","量測頻率範圍多少？低頻為什麼不準？","內部 16.776 MHz 時脈下建議 1 kHz–100 kHz。AD5933 每點做 1024 點 DFT，ADC 取樣率是 MCLK/16，約 1 MSPS，所以視窗約 1 ms。1 kHz 時視窗只涵蓋約 1 個週期，頻譜洩漏讓誤差變大。","要量更低頻就把 MCLK 降到例如 2 MHz，視窗變長到約 8 ms。實驗台把 MCLK 改成 2 MHz 可以看到警告消失、但最高頻率也跟著降低。"],
+ ["AD5933","阻抗量測範圍是多少？R_FB 怎麼選？","原生約 1 kΩ–10 MΩ。R_FB 決定增益：R_FB 約等於最小待測阻抗。太大時低阻抗點會讓 ADC 飽和，太小時高阻抗點訊號只剩幾十個碼、雜訊變大。範圍跨太大就分段掃描、每段用不同 R_FB。","實驗台把 R_FB 改成 100 kΩ 會看到大量紅點飽和，改成 200 Ω 則高阻抗端變得很吵。"],
+ ["AD5933","AD5933 沒有中斷腳，怎麼知道量測完成？","輪詢狀態暫存器 0x8F 的 D1（資料有效）。每次輪詢後 vTaskDelay(1 ms)，等待期間讓出 CPU 給其他任務，不是忙等。每點大約輪詢 1–20 次，I²C 負載很低。","加上 200 ms 逾時：超過就判定晶片異常，執行匯流排復原。"],
+ ["AD5933","為什麼只能線性掃頻？要對數掃頻怎麼辦？","晶片內建的遞增機制是固定步進。對數掃頻改為每點重寫起始頻率再 Init、Start，每點多一次穩定時間與幾個 I²C 交易。實驗台切換掃頻方式可以看到時間差異。","電化學阻抗譜通常要對數分布，所以兩種都支援，預設對數。"],
+ ["AD5933","兩顆 AD5933 怎麼同步？","AD5933 沒有同步腳。兩顆共用同一顆 MCLK 振盪器，所以激發頻率完全一致；啟動由兩個任務幾乎同時送出 Start 指令，時間差約一個 I²C 交易（< 0.2 ms）。每點都帶 µs 時間戳。","兩個通道量的是不同樣品，通常不需要取樣點級同步。如果需要同一時刻比較，在報告中說明時間差即可。"],
+ ["AD5933","AD5933 的輸出會不會傷到電化學樣品？","會有風險。輸出帶 DC 偏壓，且各振幅檔的偏壓不同，直接接電極會有 DC 電流讓樣品極化。前端加 AC 耦合電容與緩衝放大器（參考 ADI CN-0217），並用最小足夠的激發振幅。",""],
+ ["AD5933","為什麼傳原始 R/I 碼，而不是在 MCU 算好阻抗？","原始資料保留下來，之後校正方法改了可以重新計算；MCU 也不用存大量校正表。PC 浮點運算方便除錯。MCU 只做飽和與訊號過小的標記。",""],
+ ["架構選型","為什麼選 STM32F411，不用 H7？","資料量 < 30 KB/s，計算量很小，F411 的 100 MHz M4F 與 128 KB RAM 已有約 50% 餘量。F411 沒有 cache 與多 RAM 區，DMA 不會有一致性問題，開發風險低；Nucleo-F411RE 便宜好取得。","如果之後換成 AD5940 或通道數增加，再升級到 F446 或 H7，driver 是抽象介面，上層不用改。"],
+ ["架構選型","USB Full-Speed 夠嗎？","每點 24 B，每點至少約 2 ms，雙通道最壞約 30 KB/s，FS CDC 實際約 800 KB/s，使用率 < 4%。",""],
+ ["RTOS","為什麼要用 RTOS？","系統有三種節奏：TEC 要固定 100 ms、兩顆 AD5933 各自輪詢、USB 非同步收發。super loop 下輪詢等待會擋住溫控時序；RTOS 用優先權搶占保證 TEC 準時，各模組也能獨立開發測試。",""],
+ ["RTOS","兩個任務都要碰 I²C，怎麼避免衝突？","不共用。每顆 AD5933 由一個任務獨佔它的 I²C 匯流排，tCmd 只能把命令放進該任務的佇列。沒有共用資源就不需要鎖，也不會有 priority inversion。","SPI2 由 ADS1220 與 DAC 共用，但都只被 tTec 使用，mutex 只是保險。"],
+ ["RTOS","任務優先權怎麼排？","依錯過期限的後果：TEC 最高（安全），AD5933 次之（掃頻時序），USB 收指令再次，資料傳送較低（有緩衝），監控與日誌最低。看門狗監督任務刻意放最低，CPU 被吃光時它跑不到就會重置。",""],
+ ["RTOS","Stack 大小怎麼訂？會不會爆？","先給寬裕值，跑最壞情境後用 uxTaskGetStackHighWaterMark 量高水位，保留 30% 餘量。開啟 configCHECK_FOR_STACK_OVERFLOW=2，高水位每秒放在遙測。",""],
+ ["RTOS","ISR 裡做什麼？","只清旗標、通知任務。會呼叫 FreeRTOS API 的中斷，NVIC 優先權數字必須 ≥ configMAX_SYSCALL_INTERRUPT_PRIORITY（本設計 5）。開 configASSERT 在開發期抓設定錯誤。",""],
+ ["RTOS","有用動態記憶體嗎？","所有任務、佇列、緩衝在 scheduler 啟動前靜態配置，之後禁止 malloc，避免長時間運行後碎片化。",""],
+ ["RTOS","TEC 控制週期怎麼保證準時？","用 vTaskDelayUntil 以絕對時間計算週期，不會累積漂移；tTec 是最高優先權任務。每次記錄實際間隔，最大抖動放在遙測，用 GPIO 翻轉加示波器驗證 < 1 ms。",""],
+ ["通訊","I²C 卡死怎麼辦？","最常見原因是 MCU 在傳輸中途重置，從端還拉著 SDA。驅動逾時後把 SCL 切成 GPIO 打最多 9 個 clock、送 STOP、重新初始化。仍失敗就用負載開關把該顆 AD5933 斷電重啟，另一通道不受影響。","STM32F4 的 I²C 周邊有已知 errata，HAL 版本與 errata sheet 都要對過。"],
+ ["通訊","I²C 上拉電阻怎麼選？","400 kHz Fast-mode 要求上升時間 < 300 ns。上拉 2.2 kΩ、匯流排電容 < 100 pF 時約 0.85 × 2.2k × 100p ≈ 190 ns，符合規格。走線長時用示波器確認。",""],
+ ["通訊","為什麼用自訂二進位封包？","二進位效率高，有 CRC 檢錯、有 sync 可以在資料錯亂後重新對齊、有 seq 可以偵測掉包。另外保留 UART 文字 console 給人工除錯。",""],
+ ["通訊","USB 斷線或 PC 程式當掉會怎樣？","3 秒沒收到主機心跳就停止掃頻；一次掃頻的資料都在 MCU RAM，重連後可補送。溫控依設定維持或關閉，預設維持，避免樣品溫度劇變。重連後 PC 先讀 GET_STATUS 取回狀態。",""],
+ ["TEC","PID 參數怎麼調？","記錄開迴路步階響應，擬合一階加延遲模型，再用 SIMC 公式算初始 PI，最後實測微調。加熱與冷卻增益不同，分開兩組參數。PID 模擬器可以直接試。","D 項預設不用：溫度量測雜訊會被微分放大，對慢速熱系統幫助有限。"],
+ ["TEC","為什麼需要 anti-windup？","設定溫度大幅改變時輸出會飽和，積分項若持續累積，溫度到達後要很久才能「吐回來」，造成大過衝。模擬器取消勾選 anti-windup 並把 K_i 調大，可以看到過衝變大。",""],
+ ["TEC","如何避免過溫或燒毀？","三層：硬體比較器直接切 TEC_EN、ADN8834 硬體限流；韌體每 100 ms 檢查上下限、感測器開短路與熱失控；系統層監控散熱片溫度與 TEC 電流。重置期間 TEC_EN 有下拉，一定是關閉的。","熱失控偵測可以在 20 秒左右抓到 TEC 反接，模擬器勾選「模擬 TEC 反接」可以看到。"],
+ ["TEC","溫度會影響阻抗量測嗎？","會。樣品阻抗本身隨溫度變化（溶液電導約每度 2%），所以要恆溫才有可比性。AD5933 自己的增益也會隨晶片溫度漂移，每次掃頻前讀晶片溫度，偏離校正溫度 > 5 °C 就提醒重校。",""],
+ ["TEC","TEC 會不會干擾阻抗量測？","ADN8834 以 2 MHz 切換，可能耦合到量測前端。layout 上電源分開、單點接地；驗證時固定電阻比較 TEC 開關兩種狀態。若仍超標，備案是在掃頻期間凍結 TEC 輸出（熱時間常數 40 s，短時間凍結影響很小）。",""],
+ ["安全 / 監控","看門狗怎麼設計？","每個任務有心跳位元，監督任務確認全部到齊才餵 IWDG。任一任務卡住，1 秒內重置，並記錄是哪個任務沒回報。IWDG 用獨立的 LSI 時脈，主時脈壞掉也能重置。",""],
+ ["安全 / 監控","現場當機怎麼查？","HardFault handler 把 PC、LR、CFSR、HFSR 與任務名寫進 .noinit RAM 後重置；開機讀 RCC->CSR 得知重置原因；GET_INFO 回給 PC，對照 .map 檔定位到函式，不需要現場接除錯器。",""],
+ ["安全 / 監控","上電或重置瞬間輸出安全嗎？","MCU 重置期間 GPIO 是高阻抗，安全狀態由外部電阻決定：TEC_EN 下拉（關）。AD5933 上電預設不輸出激發。韌體初始化先設好安全值才啟動 scheduler。",""],
+ ["驗證 / 量產","怎麼證明量測準確？","用 0.1% 精密電阻（1 k / 10 k / 100 k / 1 MΩ）全頻段量，誤差 < 0.5%；用已知 RC 網路與 LCR meter 比對，|Z| < 1%、相位 < 1°；同樣品連續 100 次，CV < 0.2%。",""],
+ ["驗證 / 量產","校正資料存哪？","每片板子的校正表存在 Flash 的兩個 16 KB sector 輪替寫入，帶序號、版本、CRC。量測檔記錄序號與校正版本，資料可以追溯。",""],
+ ["驗證 / 量產","韌體更新失敗會變磚嗎？","不會。Bootloader 有寫保護、不經 USB 更新；App 有 CRC32，驗證不過就停在更新模式。最後還有 BOOT0 進 ST ROM DFU。",""],
+ ["時程 / 風險","最大的風險在哪？","量測面：低阻抗與低頻精度、DC 偏壓對電化學樣品的影響，這兩個要靠前端電路與 MCLK 選擇解決，W1 用評估板就開始驗證。系統面：TEC 雜訊耦合與 I²C 現場可靠度。",""],
+ ["時程 / 風險","需要多少人力與時間？","1 位韌體工程師約 9 週；PC 端 GUI 約 0.5 人力並行；硬體工程師在前端電路與雜訊測試階段支援。",""],
+ ["時程 / 風險","之後要擴充容易嗎？","AD5933 driver 是多實例設計，加通道就是加一條 I²C 和一個任務。若需要更高頻或更低雜訊，可換 AD5940（SPI、到 200 kHz），只需換 driver。協定與傳輸層分離，換 Ethernet 也只改傳輸層。",""],
+];
+const cats=["全部",...new Set(QA.map(q=>q[0]))];let active="全部";
+$("qaList").innerHTML=QA.map(([c,q,a,h],i)=>`<details data-cat="${c}" data-txt="${esc((q+a+h).toLowerCase())}"><summary><span class="tg">${c}</span><span class="q">${esc(q)}</span></summary><div class="a"><p>${esc(a)}</p>${h?`<div class="hint">可補充：${esc(h)}</div>`:""}</div></details>`).join("");
+function qaRender(){
+  $("qaCats").innerHTML=cats.map(c=>`<button type="button" aria-pressed="${c===active}" data-c="${c}">${c}</button>`).join("");
+  const s=$("qaSearch").value.trim().toLowerCase();let n=0;
+  document.querySelectorAll("#qaList details").forEach(d=>{const ok=(active==="全部"||d.dataset.cat===active)&&(!s||d.dataset.txt.includes(s));d.hidden=!ok;if(ok)n++;});
+  $("qaCount").textContent=n+" 題";
+}
+$("qaCats").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;active=b.dataset.c;qaRender();});
+$("qaSearch").addEventListener("input",qaRender);
+$("qaOpen").onclick=()=>document.querySelectorAll("#qaList details:not([hidden])").forEach(d=>d.open=true);
+$("qaClose").onclick=()=>document.querySelectorAll("#qaList details").forEach(d=>d.open=false);
+qaRender();document.querySelector("#qaList details").open=true;
+
+/* ---------- TOC + redraw ---------- */
+const links=[...document.querySelectorAll("nav.toc a")];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(l=>l.classList.toggle("hot",l.getAttribute("href")==="#"+e.target.id));}),{rootMargin:"-20% 0px -70% 0px"});
+links.forEach(a=>{const s=document.querySelector(a.getAttribute("href"));if(s)io.observe(s);});
+function redraw(){drawLab();simTec();}
+let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(redraw,120);});
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",redraw);}catch(e){}
+new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","class"]});
+
+resetLab();
+/* 開頁就有一組完成的掃頻資料，讓圖表不是空的 */
+$("bNow").click();
+simTec();
+</script>
+
+</html>
